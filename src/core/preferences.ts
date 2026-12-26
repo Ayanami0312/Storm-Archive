@@ -324,7 +324,9 @@ export const LATIN_FONTS: Array<{
 export function fontStack(settings: Pick<ReaderSettings, 'cjkFont' | 'latinFont'>): string {
   const cjk = CJK_FONTS.find((font) => font.id === settings.cjkFont) ?? CJK_FONTS[0];
   const latin = LATIN_FONTS.find((font) => font.id === settings.latinFont) ?? LATIN_FONTS[0];
-  return `${latin.stack}, ${cjk.stack}`;
+  // 通用字体（serif / monospace）在中文页面会直接落到系统宋体，排在中文字体前面会让所选字体失效。
+  const latinNames = latin.stack.replace(/, (?:serif|monospace)$/, '');
+  return `${latinNames}, ${cjk.stack}`;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
