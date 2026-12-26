@@ -32,10 +32,15 @@ import {
   sanitizeFileName,
   shorten,
 } from '../core/format';
+import { eraColor, eraOf, latinTitle } from '../core/eras';
 import {
+  isDayTheme,
+  loadTocOpen,
   readerCssVars,
   readerDataAttrs,
+  saveTocOpen,
   type ReaderSettings,
+  type ThemeId,
 } from '../core/preferences';
 import type {
   BookmarkRecord,
@@ -52,10 +57,8 @@ import { CATEGORY_INFO, LANGS, LANGUAGE_INFO } from '../core/types';
 import { useArchive } from '../state/ArchiveContext';
 import { useToast } from '../state/ToastContext';
 import { navigate, readRoute, type Route } from '../state/useHashRoute';
-import { DecoDivider } from './Artifacts';
 import { BilingualDialog } from './BilingualDialog';
 import { ChapterJumpDialog } from './ChapterJumpDialog';
-import { Emblem } from './Emblem';
 import {
   IconArrowLeft,
   IconArrowRight,
@@ -79,7 +82,9 @@ import {
 } from './Icons';
 import { BookmarksDrawer, TrailsDrawer } from './ReaderDrawers';
 import { ReaderSettingsDrawer, type SettingsTab } from './ReaderSettings';
+import { storm } from './Storm';
 import { StoryBlocks } from './StoryBlocks';
+import { Ticket } from './Ticket';
 import { useRainAudio } from './useRainAudio';
 
 type ReadRoute = Extract<Route, { page: 'read' }>;
@@ -128,22 +133,23 @@ export function Reader({ route }: { route: ReadRoute }) {
   );
 }
 
-function ReaderMissing({ route }: { route: ReadRoute }) {
+function ReaderNotice({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="reader-missing">
-      <div className="reader-missing__card">
-        <Emblem size={64} />
-        <span className="reader-missing__kicker">FILE NOT FOUND</span>
-        <h1>这卷档案不在本地书架上</h1>
-        <p>
-          找不到 <code>{route.lang}/{route.chapterId}</code>。它可能尚未拉取，或已被上游移除。
-          回到档案室重新选择，或者在同步面板里获取这份语言包。
-        </p>
-        <button className="btn btn--primary" onClick={() => navigate('#/')} type="button">
-          <IconArrowLeft size={16} /> 返回档案室
-        </button>
+    <div className="library-sheet blank-page">
+      <h1>{title}</h1>
+      <p>{children}</p>
+      <div className="blank-page__actions">
+        <Ticket label="回档案室" stub="另选一卷" onClick={() => navigate('#/')} />
       </div>
     </div>
+  );
+}
+
+function ReaderMissing({ route }: { route: ReadRoute }) {
+  return (
+    <ReaderNotice title="这一卷不在本地。">
+      找不到 {route.lang}/{route.chapterId}。可能还没有取回，也可能已被上游移除；可以在“同步”里取回这个语种。
+    </ReaderNotice>
   );
 }
 
@@ -151,18 +157,9 @@ function ReaderLoading({ onBack }: { onBack: () => void }) {
   return (
     <div className="reader-loading">
       <button className="reader-loading__back" onClick={onBack} type="button">
-        <IconArrowLeft size={20} /> 返回档案室
+        <IconArrowLeft size={18} /> 返回档案室
       </button>
-      <div className="reader-loading__inner">
-        <Emblem size={56} />
-        <span>UNFOLDING FILE</span>
-        <h2>正在展开卷宗</h2>
-        <div className="reader-loading__lines" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </div>
-      </div>
+      <p role="status">正在翻开这一卷……</p>
     </div>
   );
 }
@@ -228,13 +225,13 @@ function compareUnavailableText(reason: CompareReason, compareLang: Lang | null)
   const target = compareLang ? LANGUAGE_INFO[compareLang].native : '对照语言';
   switch (reason) {
     case 'need-second-pack':
-      return '还需要至少安装第二个语言包。请前往「同步」拉取或载入另一个语种。';
+      return '还需要安装第二个语种，可以在“同步”里取回。';
     case 'not-configured':
-      return '尚未选择对照语言，请打开双语对照窗口选择。';
+      return '还没有选择对照语言。';
     case 'same-language':
       return '主语言与对照语言不能相同。';
     case 'lang-missing':
-      return `所选对照语言包（${target}）已不在本地书架上。`;
+      return `对照语言${target}已不在本地。`;
     case 'chapter-missing':
       return `${target} 尚未收录本卷，对照已暂时关闭。`;
     case 'content-missing':
@@ -250,57 +247,43 @@ function compareUnavailableText(reason: CompareReason, compareLang: Lang | null)
 
 function ChapterHeader({
   meta,
-  pack,
   doc,
   lang,
+  latin,
   compareLang,
 }: {
   meta: ChapterMeta;
-  pack: PackManifest;
   doc: ParsedChapter;
-  lang: ReadRoute['lang'];
+  lang: Lang;
+  latin: string | null;
   compareLang?: Lang | null;
 }) {
-  const info = CATEGORY_INFO[meta.category];
-  const synopsis = meta.synopsis || doc.synopsis.join('\n');
-  const languageLine = compareLang
-    ? `${LANGUAGE_INFO[lang].label} ⇄ ${LANGUAGE_INFO[compareLang].label}`
-    : LANGUAGE_INFO[lang].label;
+  const line = eraOf(meta)?.line || meta.synopsis || doc.synopsis.join('\n');
   return (
     <header className="chapter-head">
-      <div className="chapter-head__topline">
-        <span className="chapter-head__file">ARCHIVE FILE</span>
-        <span className="chapter-head__line" />
-        <span className="chapter-head__origin">
-          {pack.origin === 'seed' ? '内置快照' : pack.origin === 'local' ? '本地源码' : `GITHUB · ${formatShortSha(pack.commit.sha)}`}
-        </span>
-      </div>
-      <div className="chapter-head__kicker">
-        <span>{info.en.toUpperCase()}</span>
-        <i aria-hidden="true">{info.mark}</i>
-        <span>{languageLine}</span>
-      </div>
       <h1 className="chapter-head__title">{meta.title}</h1>
-      {synopsis && <p className="chapter-head__synopsis">{synopsis}</p>}
-      <div className="chapter-head__meta">
-        <span><b>{doc.episodes.length}</b> 幕</span>
-        <span><b>{doc.trailCount}</b> 条小径</span>
-        <span><b>{formatCompactNumber(meta.charCount)}</b> 字</span>
-        <span>约 <b>{readingMinutes(meta.charCount, lang)}</b> 分钟</span>
-        <span className="chapter-head__date">档案同步于 {formatDate(pack.commit.date, true)}</span>
-      </div>
-      <DecoDivider className="chapter-head__divider" />
+      {latin && <p className="chapter-head__latin" lang="en">{latin}</p>}
+      {line && <p className="chapter-head__synopsis">{line}</p>}
+      <p className="chapter-head__meta" lang="zh-CN">
+        <span>{doc.episodes.length} 幕</span>
+        {doc.trailCount > 0 && <span>{doc.trailCount} 条小径</span>}
+        <span>{formatCompactNumber(meta.charCount)}字</span>
+        <span>约 {readingMinutes(meta.charCount, lang)} 分钟</span>
+        {compareLang && <span>{LANGUAGE_INFO[lang].native}对照 {LANGUAGE_INFO[compareLang].native}</span>}
+      </p>
     </header>
   );
 }
 
 function InlineTrail({
   trail,
+  lang,
   highlight,
   keyPrefix = 'inline-trail',
   comparison,
 }: {
   trail: TrailDoc;
+  lang: Lang;
   highlight?: string;
   keyPrefix?: string;
   comparison?: { lang: Lang; compareLang: Lang; trail?: TrailDoc };
@@ -308,9 +291,8 @@ function InlineTrail({
   return (
     <aside className="inline-trail">
       <div className="inline-trail__head">
-        <span className="inline-trail__mark"><IconTrail size={15} /></span>
         <div>
-          <span className="inline-trail__kicker">TRAIL</span>
+          <span className="inline-trail__kicker">小径</span>
           <h3>{trail.title}</h3>
           {comparison?.trail && <div lang={comparison.compareLang}>{comparison.trail.title}</div>}
         </div>
@@ -329,7 +311,7 @@ function InlineTrail({
         {comparison ? (
           <PairedBlocks a={trail.blocks} b={comparison.trail?.blocks ?? []}
             lang={comparison.lang} compareLang={comparison.compareLang} highlight={highlight} />
-        ) : <StoryBlocks blocks={trail.blocks} highlight={highlight} keyPrefix={keyPrefix} />}
+        ) : <StoryBlocks blocks={trail.blocks} highlight={highlight} keyPrefix={keyPrefix} lang={lang} />}
       </div>
     </aside>
   );
@@ -338,8 +320,7 @@ function InlineTrail({
 const EpisodeView = memo(function EpisodeView({
   episode,
   index,
-  total,
-  episodeIndex,
+  lang,
   showNumbers,
   trailDisplay,
   highlight,
@@ -349,8 +330,7 @@ const EpisodeView = memo(function EpisodeView({
 }: {
   episode: EpisodeDoc;
   index: number;
-  total: number;
-  episodeIndex: number;
+  lang: Lang;
   showNumbers: boolean;
   trailDisplay: ReaderSettings['trails'];
   highlight?: string;
@@ -368,13 +348,10 @@ const EpisodeView = memo(function EpisodeView({
       <header className="episode__head">
         {showNumbers && (
           <div className="episode__number" aria-hidden="true">
-            {String(index + 1).padStart(2, '0')}
+            {index + 1}
           </div>
         )}
         <div className="episode__heading">
-          <span className="episode__kicker">
-            EPISODE {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
-          </span>
           <h2 className="episode__title">{episode.title}</h2>
         </div>
         {trailDisplay !== 'hidden' && episode.trails.length > 0 && (
@@ -384,18 +361,16 @@ const EpisodeView = memo(function EpisodeView({
             type="button"
             title="打开本幕小径"
           >
-            <IconTrail size={14} />
-            <span>小径</span>
-            <b>{episode.trails.length}</b>
+            小径 <i>{episode.trails.length}</i>
           </button>
         )}
       </header>
       <div className="episode__body">
         <div className="episode__body-main">
           {episode.blocks.length > 0 ? (
-            <StoryBlocks blocks={episode.blocks} highlight={highlight} keyPrefix={`ep-${episode.id}`} />
+            <StoryBlocks blocks={episode.blocks} highlight={highlight} keyPrefix={`ep-${episode.id}`} lang={lang} />
           ) : (
-            <p className="block block--empty">这一幕没有留下正文记录。</p>
+            <p className="block block--empty">这一幕没有收录正文。</p>
           )}
         </div>
         {trailDisplay === 'inline' &&
@@ -403,6 +378,7 @@ const EpisodeView = memo(function EpisodeView({
             <InlineTrail
               key={trail.id}
               trail={trail}
+              lang={lang}
               highlight={highlight}
               keyPrefix={`inline-trail-${episode.id}-${trailIndex}`}
             />
@@ -423,12 +399,12 @@ function PairedBlocks({ a, b, lang, compareLang, highlight }: {
     <div className="bilingual-pair" data-block={i ?? undefined} key={`${i}-${j}`}>
       {i !== null && (
         <div lang={lang} data-bilingual-side="primary">
-          <StoryBlocks blocks={[a[i]]} startIndex={i} highlight={highlight} />
+          <StoryBlocks blocks={a} only={i} highlight={highlight} lang={lang} />
         </div>
       )}
       {j !== null && (i === null || !sharedMarker(a[i], b[j])) && (
         <div lang={compareLang} data-bilingual-side="secondary">
-          <StoryBlocks blocks={[b[j]]} startIndex={j} />
+          <StoryBlocks blocks={b} only={j} lang={compareLang} />
         </div>
       )}
     </div>
@@ -439,7 +415,6 @@ const BilingualEpisodeView = memo(function BilingualEpisodeView({
   primary,
   secondary,
   index,
-  total,
   showNumbers,
   trailDisplay,
   highlight,
@@ -451,7 +426,6 @@ const BilingualEpisodeView = memo(function BilingualEpisodeView({
   primary: EpisodeDoc;
   secondary: EpisodeDoc;
   index: number;
-  total: number;
   showNumbers: boolean;
   trailDisplay: ReaderSettings['trails'];
   highlight?: string;
@@ -471,17 +445,12 @@ const BilingualEpisodeView = memo(function BilingualEpisodeView({
       <header className="episode__head episode__head--bilingual">
         {showNumbers && (
           <div className="episode__number" aria-hidden="true">
-            {String(index + 1).padStart(2, '0')}
+            {index + 1}
           </div>
         )}
         <div className="episode__heading">
-          <span className="episode__kicker">
-            EPISODE {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
-            <em> · 双语对照</em>
-          </span>
           <h2 className="episode__title episode__title--bilingual">
             <span>{primary.title}</span>
-            <i aria-hidden="true">/</i>
             <span className="episode__title-alt" lang={LANGUAGE_INFO[compareLang].htmlLang}>
               {secondary.title}
             </span>
@@ -492,17 +461,18 @@ const BilingualEpisodeView = memo(function BilingualEpisodeView({
         <PairedBlocks a={primary.blocks} b={secondary.blocks} lang={lang} compareLang={compareLang} highlight={highlight} />
       </div>
       {showTrails && primary.trails.map((trail) => (
-        <InlineTrail key={trail.id} trail={trail} highlight={highlight}
+        <InlineTrail key={trail.id} trail={trail} lang={lang} highlight={highlight}
           comparison={{ lang, compareLang, trail: secondary.trails.find((other) => other.id === trail.id) }} />
       ))}
       {showTrails && secondary.trails.filter((other) => !primary.trails.some((trail) => trail.id === other.id))
-        .map((trail) => <div lang={compareLang} key={trail.id}><InlineTrail trail={trail} /></div>)}
+        .map((trail) => <div lang={compareLang} key={trail.id}><InlineTrail trail={trail} lang={compareLang} /></div>)}
     </section>
   );
 });
 
 function BarButton({
   label,
+  text,
   icon,
   onClick,
   active = false,
@@ -512,7 +482,9 @@ function BarButton({
   title,
 }: {
   label: string;
-  icon: React.ReactNode;
+  /** Shown instead of an icon. */
+  text?: string;
+  icon?: React.ReactNode;
   onClick: () => void;
   active?: boolean;
   disabled?: boolean;
@@ -530,8 +502,8 @@ function BarButton({
       aria-pressed={active || undefined}
       type="button"
     >
-      {icon}
-      {badge !== undefined && badge !== 0 && <span className="reader-bar__badge">{badge}</span>}
+      {text ?? icon}
+      {badge !== undefined && badge !== 0 && <i className="reader-bar__badge">{badge}</i>}
     </button>
   );
 }
@@ -552,7 +524,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
   const keyString = chapterKey(lang, chapterId);
   const languageInfo = LANGUAGE_INFO[lang];
   const categoryInfo = CATEGORY_INFO[meta.category];
-  const chapterMinutes = readingMinutes(meta.charCount, lang);
+  const era = eraColor(meta);
 
   const [doc, setDoc] = useState<ParsedChapter | null>(null);
   const [storedMarkdown, setStoredMarkdown] = useState<string | null>(null);
@@ -561,7 +533,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
   const [favorite, setFavorite] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('type');
-  const [tocCollapsed, setTocCollapsed] = useState(false);
+  const [tocCollapsed, setTocCollapsed] = useState(() => !loadTocOpen());
   const [tocMobileOpen, setTocMobileOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [autoScroll, setAutoScroll] = useState(false);
@@ -579,7 +551,6 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const progressFillRef = useRef<HTMLSpanElement>(null);
-  const tocFillRef = useRef<HTMLSpanElement>(null);
   const tocPercentRef = useRef<HTMLElement>(null);
   const tocListRef = useRef<HTMLElement>(null);
   const activeBlockElRef = useRef<HTMLElement | null>(null);
@@ -617,8 +588,21 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
     ensureReaderFont(settings.cjkFont);
   }, [settings.cjkFont]);
 
-  const themeStyle = useMemo(() => readerCssVars(settings) as CSSProperties, [settings]);
+  const themeStyle = useMemo(
+    () => ({ ...readerCssVars(settings), '--era': era }) as CSSProperties,
+    [era, settings],
+  );
   const dataAttrs = useMemo(() => readerDataAttrs(settings), [settings]);
+
+  const isDay = isDayTheme(settings);
+  const otherThemeRef = useRef<ThemeId | null>(null);
+  const switchShow = () => {
+    // Going back returns to the theme left behind, not always to the default.
+    const back = otherThemeRef.current;
+    otherThemeRef.current = settings.theme;
+    const fits = back !== null && isDayTheme({ ...settings, theme: back }) !== isDay;
+    updateSettings({ theme: fits ? back : isDay ? 'nightshow' : 'matinee' });
+  };
 
   const openSettings = useCallback((tab: SettingsTab = 'type') => {
     setSettingsTab(tab);
@@ -683,12 +667,12 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
         ]);
         if (cancelled) return;
         if (!chapter) {
-          setLoadError('这卷档案还没有拉取到本地。请回到档案室，先在同步面板中补全该语言包。');
+          setLoadError('本地没有这一卷的正文，可以在“同步”里重新取回这个语种。');
           return;
         }
         const parsed = parseCleanMarkdown(chapter.markdown);
         if (parsed.episodes.length === 0) {
-          setLoadError('这卷档案里没有可阅读的正文。');
+          setLoadError('这一卷里没有可以阅读的正文。');
           return;
         }
         const routeEpisodeIndex = route.ep
@@ -740,7 +724,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
         pageIndexRef.current = initialPage;
       } catch (error) {
         if (!cancelled) {
-          setLoadError(error instanceof Error ? error.message : '读取档案时发生错误');
+          setLoadError(error instanceof Error ? error.message : '读取时出了错。');
         }
       }
     })();
@@ -890,9 +874,6 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
 
     if (progressFillRef.current) {
       progressFillRef.current.style.width = `${(percent * 100).toFixed(2)}%`;
-    }
-    if (tocFillRef.current) {
-      tocFillRef.current.style.width = `${(percent * 100).toFixed(2)}%`;
     }
     if (tocPercentRef.current) {
       const label = `${Math.round(percent * 100)}%`;
@@ -1321,7 +1302,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
         (bookmark) => bookmark.episodeId === episode.id && bookmark.blockIndex === blockIndex,
       );
       if (duplicate) {
-        notify('这里已经夹着一枚书签了', 'info');
+        notify('这一句已经有书签了', 'info');
         return;
       }
       const block = blockIndex !== null ? episode.blocks[blockIndex] : null;
@@ -1339,9 +1320,9 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
         excerpt: shorten(excerpt || episode.title, 150),
       });
       setBookmarks((current) => [record, ...current]);
-      notify(`已夹入书签 · ${episode.title}`, 'success');
+      notify(`已添加书签：${episode.title}`, 'success');
     } catch {
-      notify('书签写入失败，请稍后再试', 'error');
+      notify('没有存下书签，请再试一次', 'error');
     } finally {
       setAddingBookmark(false);
     }
@@ -1352,9 +1333,9 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
       try {
         await deleteBookmark(bookmark.id);
         setBookmarks((current) => current.filter((item) => item.id !== bookmark.id));
-        notify('已取下书签', 'info');
+        notify('已删除书签', 'info');
       } catch {
-        notify('无法删除这枚书签', 'error');
+        notify('没有删掉书签，请再试一次', 'error');
       }
     },
     [notify],
@@ -1378,7 +1359,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
       if (!currentDoc) return;
       const withTrails = currentDoc.episodes.filter((episode) => episode.trails.length > 0);
       if (withTrails.length === 0) {
-        notify('这卷档案没有收录小径', 'info');
+        notify('这一卷没有小径', 'info');
         return;
       }
       const requested = focusEpisodeId ?? activeEpisodeIdRef.current;
@@ -1398,7 +1379,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
       });
       setFavorite(record.favorite);
       bumpProgress(record);
-      notify(record.favorite ? '已收藏这卷档案' : '已取消收藏', 'success');
+      notify(record.favorite ? '已收藏' : '已取消收藏', 'success');
     } catch {
       notify('无法写入收藏', 'error');
     }
@@ -1415,14 +1396,17 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 2000);
-    notify('已导出本章的简洁 Markdown', 'success');
+    notify('已导出这一卷的 Markdown', 'success');
   }, [meta.id, meta.title, notify, storedMarkdown]);
 
   const toggleToc = useCallback(() => {
     if (window.matchMedia('(max-width: 1000px)').matches) {
       setTocMobileOpen((value) => !value);
     } else {
-      setTocCollapsed((value) => !value);
+      setTocCollapsed((value) => {
+        saveTocOpen(value);
+        return !value;
+      });
     }
   }, []);
 
@@ -1533,19 +1517,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
   /* ------------------------------------------------------------ */
 
   if (loadError) {
-    return (
-      <div className="reader-missing">
-        <div className="reader-missing__card">
-          <Emblem size={64} />
-          <span className="reader-missing__kicker">CANNOT OPEN FILE</span>
-          <h1>卷宗暂时无法展开</h1>
-          <p>{loadError}</p>
-          <button className="btn btn--primary" onClick={() => navigate('#/')} type="button">
-            <IconArrowLeft size={16} /> 返回档案室
-          </button>
-        </div>
-      </div>
-    );
+    return <ReaderNotice title="这一卷打不开。">{loadError}</ReaderNotice>;
   }
   if (!doc || !storedMarkdown) {
     return <ReaderLoading onBack={() => navigate('#/')} />;
@@ -1557,6 +1529,13 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
   const paged = settings.readingMode === 'paged';
   const visibleEpisodes = paged ? [episodes[currentPage]] : episodes;
   const highlight = route.q ?? undefined;
+  const latin = latinTitle(meta, packs.en);
+  const activeIndex = episodes.findIndex((episode) => episode.id === activeEpisodeId);
+  // Without "follow" the active episode only moves when it is picked by hand.
+  const position = paged || settings.followToc
+    ? `第 ${Math.max(0, activeIndex) + 1} 幕，共 ${pageTotal} 幕`
+    : `共 ${pageTotal} 幕`;
+  const openVolume = (target: string) => storm(() => navigate(readRoute(lang, target)), 640);
 
   return (
     <div
@@ -1570,36 +1549,29 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
       data-page-turn={settings.pageTurnAnimation ? 'on' : 'off'}
     >
       <header className="reader-bar">
-        <div className="reader-bar__left">
-          <button
-            className="reader-bar__back"
-            onClick={() => navigate('#/')}
-            title="返回档案室"
-            type="button"
-          >
-            <IconArrowLeft size={18} />
-            <span>档案室</span>
-          </button>
-          <span className="reader-bar__divider" aria-hidden="true" />
-          <div className="reader-bar__crumb">
-            <span className={`reader-bar__cat ${categoryClass(meta.category)}`}>
-              <i aria-hidden="true" />
-              {categoryInfo.label}
-            </span>
-            <span className="reader-bar__slash">/</span>
-            <span className="reader-bar__title">{meta.title}</span>
-          </div>
-        </div>
+        <button
+          className="reader-bar__back"
+          onClick={() => navigate('#/')}
+          title="返回档案室"
+          type="button"
+        >
+          <svg width="15" height="16" viewBox="0 0 15 16" aria-hidden="true">
+            <path d="M14 1.5v13L1.5 8z" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          </svg>
+          <span className="reader-bar__title">{meta.title}</span>
+        </button>
+        <span className="reader-bar__position">{position}</span>
         <div className="reader-bar__actions">
           <BarButton
             label={tocCollapsed ? '展开目录' : '收起目录'}
-            icon={<IconMenu size={19} />}
+            text="目录"
+            title="目录（T）"
             onClick={toggleToc}
             active={!tocCollapsed && window.matchMedia('(min-width: 1001px)').matches}
           />
           <BarButton
             label="本章小径"
-            icon={<IconTrail size={19} />}
+            text="小径"
             onClick={() => openTrails()}
             active={panel === 'trails'}
             disabled={doc.trailCount === 0}
@@ -1607,64 +1579,69 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
           />
           <BarButton
             label="本章书签"
-            icon={<IconBookmark size={19} />}
+            text="书签"
             onClick={() => setPanel('bookmarks')}
             active={panel === 'bookmarks'}
             badge={bookmarks.length}
           />
           <BarButton
             label="双语对照"
-            icon={<IconCompare size={19} />}
+            text="双语"
             onClick={() => setBilingualOpen(true)}
             active={compareActive}
             disabled={installedCount < 2}
             title={
               installedCount < 2
-                ? '至少安装两个语言包后可使用双语对照'
+                ? '安装第二个语种后可以对照阅读'
                 : compareActive
-                  ? '正在双语对照 · 点击更换语言'
+                  ? '正在对照阅读，点一下更换语言'
                   : compareUnavailable
-                    ? '双语对照已暂时停用 · 点击查看原因'
+                    ? '对照暂时停用，点一下看原因'
                     : '双语对照'
             }
           />
           <BarButton
+            label={isDay ? '切换到夜场' : '切换到日场'}
+            text={isDay ? '夜场' : '日场'}
+            onClick={switchShow}
+          />
+          <BarButton
             label={autoScroll ? '暂停自动滚动' : '开始自动滚动'}
-            icon={autoScroll ? <IconPause size={19} /> : <IconPlay size={19} />}
+            icon={autoScroll ? <IconPause size={18} /> : <IconPlay size={18} />}
             onClick={() => setAutoScroll((value) => !value)}
             active={autoScroll}
             disabled={paged}
             desktopOnly
           />
           <BarButton
-            label={favorite ? '取消收藏' : '收藏这卷档案'}
-            icon={favorite ? <IconStarFilled size={19} /> : <IconStar size={19} />}
+            label={favorite ? '取消收藏' : '收藏这一卷'}
+            icon={favorite ? <IconStarFilled size={18} /> : <IconStar size={18} />}
             onClick={() => void handleToggleFavorite()}
             active={favorite}
           />
           <BarButton
             label="全屏"
-            icon={<IconFullscreen size={19} />}
+            icon={<IconFullscreen size={18} />}
             onClick={() => void toggleFullscreen()}
             active={isFullscreen}
             desktopOnly
           />
           <BarButton
             label={focusMode ? '退出专注模式' : '专注模式'}
-            icon={<IconFocus size={19} />}
+            icon={<IconFocus size={18} />}
+            title="专注模式（F）"
             onClick={() => setFocusMode((value) => !value)}
             active={focusMode}
             desktopOnly
           />
-          <span className="reader-bar__sep" aria-hidden="true" />
           <button
-            className="reader-bar__settings"
+            className="reader-bar__btn reader-bar__settings"
             onClick={() => openSettings('type')}
-            title="阅读设置 (S)"
+            title="阅读设置（S）"
+            aria-label="阅读设置"
             type="button"
           >
-            <IconSliders size={19} />
-            <span>阅读设置</span>
+            设置
           </button>
         </div>
       </header>
@@ -1675,47 +1652,24 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
         )}
         <aside className="reader-toc" aria-label="本章目录">
           <div className="reader-toc__head">
-            <div className="reader-toc__kicker-row">
-              <span className="reader-toc__kicker">CONTENTS / 目录</span>
-              <button
-                className="reader-toc__close"
-                onClick={() => setTocMobileOpen(false)}
-                aria-label="关闭目录"
-                type="button"
-              >
-                <IconClose size={17} />
-              </button>
-            </div>
-            <h2 className="reader-toc__title">{meta.title}</h2>
-            <p className="reader-toc__under">
-              {categoryInfo.label} · {languageInfo.native}
-              {compareActive && compareLang ? ` ⇄ ${LANGUAGE_INFO[compareLang].native}` : ''}
-            </p>
+            <h2 className="reader-toc__title">目录</h2>
+            <button
+              className="reader-toc__close"
+              onClick={() => setTocMobileOpen(false)}
+              aria-label="关闭目录"
+              type="button"
+            >
+              <IconClose size={18} />
+            </button>
           </div>
-          <div className="reader-toc__progress">
-            <div className="reader-toc__progress-label">
-              <span>阅读进度</span>
-              <strong ref={tocPercentRef}>0%</strong>
-            </div>
-            <div className="reader-toc__progress-track" aria-hidden="true">
-              <span ref={tocFillRef} />
-            </div>
-            <div className="reader-toc__progress-meta">
-              {pageTotal} 幕 · {doc.trailCount} 条小径 · 约 {chapterMinutes} 分钟
-            </div>
-          </div>
-          <button
-            className="reader-toc__jump"
-            onClick={openChapterJump}
-            title="跨卷跳转到其他章节"
-            type="button"
-          >
-            <span className="reader-toc__jump-icon"><IconLibrary size={16} /></span>
-            <span className="reader-toc__jump-text">
-              <strong>跨卷跳转</strong>
-              <small>主线 · 活动 · 角色 · 轶事 · 其他 · 小径</small>
-            </span>
-            <IconArrowRight size={15} />
+          <p className="reader-toc__under">
+            {categoryInfo.label}，{languageInfo.native}
+            {compareActive && compareLang ? `对照 ${LANGUAGE_INFO[compareLang].native}` : ''}，读到{' '}
+            <strong ref={tocPercentRef}>0%</strong>
+          </p>
+          <button className="reader-toc__jump" onClick={openChapterJump} type="button">
+            换一卷
+            <IconArrowRight size={16} />
           </button>
           <nav className="reader-toc__list" ref={tocListRef} aria-label="章节目录">
             {episodes.map((episode, index) => (
@@ -1726,23 +1680,16 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
                 aria-current={activeEpisodeId === episode.id ? 'true' : undefined}
                 type="button"
               >
-                <span className="toc-item__num">{String(index + 1).padStart(2, '0')}</span>
+                <span className="toc-item__num">{index + 1}</span>
                 <span className="toc-item__body">
                   <span className="toc-item__title">{episode.title}</span>
                   {episode.trails.length > 0 && (
-                    <span className="toc-item__trail">
-                      <IconTrail size={11} /> 附 {episode.trails.length} 条小径
-                    </span>
+                    <span className="toc-item__trail">{episode.trails.length} 条小径</span>
                   )}
                 </span>
               </button>
             ))}
           </nav>
-          <div className="reader-toc__foot">
-            <span className="reader-toc__foot-line" />
-            <p>“暴雨”将至，故事长存。</p>
-            <span className="reader-toc__foot-line" />
-          </div>
         </aside>
 
         <main className="reader-stage">
@@ -1761,9 +1708,8 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
               <article className={`reading-canvas ${restored ? 'is-ready' : ''}`} lang={languageInfo.htmlLang}>
                 {compareUnavailable && (
                   <div className="bilingual-notice" role="status">
-                    <span className="bilingual-notice__icon"><IconCompare size={17} /></span>
                     <div className="bilingual-notice__text">
-                      <strong>双语对照已暂时停用</strong>
+                      <strong>双语对照暂时停用</strong>
                       <p>{compareNotice}</p>
                     </div>
                     <button className="text-btn" onClick={() => setBilingualOpen(true)} type="button">
@@ -1774,9 +1720,9 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
                 {settings.showChapterHeader && (!paged || currentPage === 0) && (
                   <ChapterHeader
                     meta={meta}
-                    pack={pack}
                     doc={doc}
                     lang={lang}
+                    latin={latin}
                     compareLang={compareActive ? compareLang : null}
                   />
                 )}
@@ -1793,7 +1739,6 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
                         primary={episode}
                         secondary={secondaryEpisode}
                         index={index}
-                        total={pageTotal}
                         showNumbers={settings.showEpisodeNumbers}
                         trailDisplay={settings.trails}
                         highlight={highlight}
@@ -1809,8 +1754,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
                       key={paged ? `${episode.id}-${currentPage}` : episode.id}
                       episode={episode}
                       index={index}
-                      total={pageTotal}
-                      episodeIndex={index}
+                      lang={lang}
                       showNumbers={settings.showEpisodeNumbers}
                       trailDisplay={settings.trails}
                       highlight={highlight}
@@ -1822,86 +1766,51 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
                 })}
 
                 {paged && (
-                  <nav className="page-nav" aria-label="分幕翻页">
-                    <button
-                      className="page-nav__btn"
-                      onClick={() => goToPage(currentPage - 1)}
-                      disabled={currentPage === 0}
-                      type="button"
-                    >
-                      <IconChevronLeft size={17} />
-                      <span>
+                  <nav className="page-nav" aria-label="分幕翻页" lang="zh-CN">
+                    {currentPage > 0 && (
+                      <button className="page-nav__btn" onClick={() => goToPage(currentPage - 1)} type="button">
                         <small>上一幕</small>
-                        <strong>{currentPage > 0 ? episodes[currentPage - 1].title : '已是卷首'}</strong>
-                      </span>
-                    </button>
-                    <div className="page-nav__count" aria-live="polite">
-                      <span>{String(currentPage + 1).padStart(2, '0')}</span>
-                      <i>/</i>
-                      <span>{String(pageTotal).padStart(2, '0')}</span>
-                    </div>
-                    <button
-                      className="page-nav__btn page-nav__btn--next"
-                      onClick={() => goToPage(currentPage + 1)}
-                      disabled={currentPage >= pageTotal - 1}
-                      type="button"
-                    >
-                      <span>
+                        {episodes[currentPage - 1].title}
+                      </button>
+                    )}
+                    {currentPage < pageTotal - 1 && (
+                      <button
+                        className="page-nav__btn page-nav__btn--next"
+                        onClick={() => goToPage(currentPage + 1)}
+                        type="button"
+                      >
                         <small>下一幕</small>
-                        <strong>
-                          {currentPage < pageTotal - 1 ? episodes[currentPage + 1].title : '已是卷末'}
-                        </strong>
-                      </span>
-                      <IconChevronRight size={17} />
-                    </button>
+                        {episodes[currentPage + 1].title}
+                      </button>
+                    )}
                   </nav>
                 )}
 
                 {(!paged || currentPage === pageTotal - 1) && (
-                <footer className="chapter-end">
-                  <DecoDivider label="卷末" className="chapter-end__divider" />
-                  <div className="chapter-end__emblem" aria-hidden="true">
-                    <Emblem size={38} />
-                  </div>
-                  <p className="chapter-end__note">本卷完 · END OF FILE</p>
-                  <p className="chapter-end__source">
-                    整理自 {pack.source.owner}/{pack.source.repo} · {pack.chapters.length} 卷中的一卷
-                  </p>
-                  <div className="chapter-end__nav">
-                    {prev ? (
-                      <button
-                        className="chapter-link chapter-link--prev"
-                        onClick={() => navigate(readRoute(lang, prev.id))}
-                        type="button"
-                      >
-                        <span className="chapter-link__dir"><IconArrowLeft size={14} /> 上一卷</span>
-                        <strong>{prev.title}</strong>
-                      </button>
-                    ) : (
-                      <span className="chapter-link chapter-link--ghost">已经是第一卷</span>
+                  <footer className="chapter-end" lang="zh-CN">
+                    <h2>谢幕。</h2>
+                    {next && (
+                      <Ticket
+                        label={<>下一卷：{next.title}</>}
+                        stub={eraOf(next)?.year ?? `${next.declaredEpisodes} 幕`}
+                        onClick={() => openVolume(next.id)}
+                      />
                     )}
-                    {next ? (
-                      <button
-                        className="chapter-link chapter-link--next"
-                        onClick={() => navigate(readRoute(lang, next.id))}
-                        type="button"
-                      >
-                        <span className="chapter-link__dir">下一卷 <IconArrowRight size={14} /></span>
-                        <strong>{next.title}</strong>
-                      </button>
-                    ) : (
-                      <span className="chapter-link chapter-link--ghost">已经是最后一卷</span>
-                    )}
-                  </div>
-                  <div className="chapter-end__tools">
-                    <button className="text-btn" onClick={exportMarkdown} type="button">
-                      <IconDownload size={15} /> 导出本章 .md
-                    </button>
-                    <button className="text-btn" onClick={() => navigate('#/')} type="button">
-                      <IconArrowLeft size={15} /> 回到档案室
-                    </button>
-                  </div>
-                </footer>
+                    <div className="chapter-end__links">
+                      {prev && (
+                        <button className="plain-btn" onClick={() => openVolume(prev.id)} type="button">
+                          上一卷：{prev.title}
+                        </button>
+                      )}
+                      <button className="plain-btn" onClick={() => navigate('#/')} type="button">回档案室</button>
+                      <button className="plain-btn" onClick={exportMarkdown} type="button">导出这一卷 .md</button>
+                    </div>
+                    <p className="chapter-end__source">
+                      整理自 {pack.source.owner}/{pack.source.repo}，
+                      {pack.origin === 'seed' ? '内置快照' : pack.origin === 'local' ? '本地源文件' : `提交 ${formatShortSha(pack.commit.sha)}`}，
+                      {formatDate(pack.commit.date, true)}。
+                    </p>
+                  </footer>
                 )}
               </article>
             </div>
@@ -1917,8 +1826,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
 
           {autoScroll && !paged && (
             <div className="auto-pill" role="status">
-              <span className="auto-pill__dot" />
-              AUTO SCROLL · {settings.autoScrollSpeed}
+              自动滚动，速度 {settings.autoScrollSpeed}
               <button onClick={() => setAutoScroll(false)} type="button" aria-label="暂停自动滚动">
                 <IconPause size={13} />
               </button>
@@ -1942,7 +1850,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
                 type="button"
               >
                 <IconFocus size={18} />
-                <span>退出专注</span>
+                退出专注
               </button>
             </div>
           )}
@@ -1956,7 +1864,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
         <BookmarksDrawer
           bookmarks={bookmarks}
           chapterTitle={meta.title}
-          chapterSubtitle={`${categoryInfo.label} · 共 ${pageTotal} 幕`}
+          chapterSubtitle={`${categoryInfo.label}，共 ${pageTotal} 幕`}
           onClose={() => setPanel(null)}
           onAdd={() => void addCurrentBookmark()}
           onJump={handleJumpBookmark}

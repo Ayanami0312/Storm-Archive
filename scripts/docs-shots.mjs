@@ -24,10 +24,11 @@ async function desktop() {
   await page.waitForTimeout(1000);
   await jpeg(page, 'archive-room');
 
-  // Reader (light manuscript theme) on a dialogue-heavy chapter.
+  // Reader on a dialogue-heavy chapter.
   await page.evaluate(() => { location.hash = '#/read/zh-CN/101'; });
   await page.waitForSelector('.reading-canvas', { timeout: 10000 });
   await page.waitForTimeout(800);
+  await page.locator('button[aria-label="展开目录"]').click();
   await page.locator('.toc-item').nth(1).click();
   await page.waitForTimeout(700);
   await page.evaluate(() => {
@@ -65,8 +66,8 @@ async function desktop() {
   await page.locator('.rail__item').filter({ hasText: '同步' }).click();
   await page.waitForSelector('.sync-modal');
   await page.waitForFunction(() => {
-    const status = document.querySelector('.sync-status')?.textContent || '';
-    return (status.includes('已校准') || status.includes('可更新')) && !status.includes('校准中');
+    const state = document.querySelector('.sync')?.getAttribute('data-state');
+    return state === 'current' || state === 'update';
   }, { timeout: 20000 }).catch(() => undefined);
   await page.waitForTimeout(800);
   await jpeg(page, 'sync');
@@ -84,10 +85,8 @@ async function mobile() {
   await page.evaluate(() => { location.hash = '#/read/zh-CN/101'; });
   await page.waitForSelector('.reading-canvas', { timeout: 10000 });
   await page.waitForTimeout(700);
-  await page.locator('.toc-item').nth(1).click().catch(async () => {
-    await page.locator('.reader-bar button[aria-label="收起目录"]').click();
-    await page.locator('.toc-item').nth(1).click();
-  });
+  await page.locator('button[aria-label="展开目录"]').click();
+  await page.locator('.toc-item').nth(1).click();
   await page.waitForTimeout(700);
   await jpeg(page, 'mobile-reader');
   await context.close();
@@ -105,8 +104,8 @@ async function bilingual() {
   await page.waitForSelector('.sync-modal');
   await page.locator('.sync-lang').filter({ hasText: 'English' }).click();
   await page.getByRole('button', { name: /载入内置快照/ }).click();
-  await page.waitForSelector('.sync-result--success', { timeout: 90000 });
-  await page.getByRole('button', { name: /回到书架继续阅读/ }).click();
+  await page.waitForSelector('.sync[data-state="success"]', { timeout: 90000 });
+  await page.getByRole('button', { name: /回到书架/ }).click();
   await page.waitForSelector('.library-sheet');
 
   await page.evaluate(() => { location.hash = '#/read/zh-CN/101'; });
@@ -121,6 +120,7 @@ async function bilingual() {
   await page.waitForTimeout(600);
   await jpeg(page, 'bilingual');
 
+  await page.locator('button[aria-label="展开目录"]').click();
   await page.locator('.reader-toc__jump').click();
   await page.waitForSelector('.jump-modal');
   await page.waitForTimeout(450);

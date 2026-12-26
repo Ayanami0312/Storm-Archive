@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { categoryClass, shorten } from '../core/format';
+import { eraOf } from '../core/eras';
 import type { CategoryId, Lang, PackManifest } from '../core/types';
 import { CATEGORY_IDS, CATEGORY_INFO, LANGUAGE_INFO } from '../core/types';
 import { CloseButton, Modal } from './Modal';
-import { IconArrowRight, IconClose, IconSearch } from './Icons';
 
 type JumpCategory = CategoryId | 'all';
 
@@ -75,87 +74,62 @@ export function ChapterJumpDialog({
   }, []);
 
   return (
-    <Modal onClose={onClose} className="jump-modal" labelledBy="jump-title">
-      <header className="jump-modal__head">
-        <div>
-          <span className="modal-kicker">CHAPTER DIRECTORY · {LANGUAGE_INFO[lang].label}</span>
-          <h2 id="jump-title">跨卷跳转</h2>
-          <p>从主线、活动剧情到角色、轶事、其他剧情与独立小径，可以直接跳到当前语种的任意一卷。</p>
-        </div>
-        <CloseButton onClick={onClose} label="关闭跨卷跳转" />
-      </header>
-
-      <div className="jump-modal__tools">
-        <label className="jump-search">
-          <IconSearch size={16} />
+    <Modal onClose={onClose} className="sheet jump-modal" labelledBy="jump-title">
+      <CloseButton onClick={onClose} label="关闭" />
+      <header className="sheet__head">
+        <div className="jump-modal__title">
+          <h2 id="jump-title">换一卷</h2>
           <input
             type="search"
+            className="ink-input"
             data-autofocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜索卷名或提要……"
-            aria-label="搜索卷宗"
+            placeholder="卷名或提要"
+            aria-label="按卷名或提要查找"
+            spellCheck={false}
           />
-          {query && (
-            <button onClick={() => setQuery('')} aria-label="清空搜索" type="button">
-              <IconClose size={14} />
-            </button>
-          )}
-        </label>
-      </div>
-
-      <div className="jump-cats" role="tablist" aria-label="按分类筛选卷宗">
-        <button
-          className={`jump-cat ${category === 'all' ? 'is-active' : ''}`}
-          onClick={() => setCategory('all')}
-          role="tab"
-          aria-selected={category === 'all'}
-          type="button"
-        >
-          <span>全部</span>
-          <b>{counts.all}</b>
-        </button>
-        {categoryOptions.map((item) => (
+        </div>
+        <div className="category-tabs" role="tablist" aria-label="按分类筛选">
           <button
-            key={item}
-            className={`jump-cat ${categoryClass(item)} ${category === item ? 'is-active' : ''}`}
-            onClick={() => setCategory(item)}
+            className={`category-tab ${category === 'all' ? 'is-active' : ''}`}
+            onClick={() => setCategory('all')}
             role="tab"
-            aria-selected={category === item}
+            aria-selected={category === 'all'}
             type="button"
           >
-            <i aria-hidden="true">{CATEGORY_INFO[item].mark}</i>
-            <span>{CATEGORY_INFO[item].label}</span>
-            <b>{counts[item]}</b>
+            全部<i>{counts.all}</i>
           </button>
-        ))}
-      </div>
+          {categoryOptions.map((item) => (
+            <button
+              key={item}
+              className={`category-tab ${category === item ? 'is-active' : ''}`}
+              onClick={() => setCategory(item)}
+              role="tab"
+              aria-selected={category === item}
+              type="button"
+            >
+              {CATEGORY_INFO[item].label}<i>{counts[item]}</i>
+            </button>
+          ))}
+        </div>
+      </header>
 
-      <div className="jump-modal__body">
+      <div className="sheet__body">
         {groups.length === 0 ? (
-          <div className="jump-empty">
-            <IconSearch size={28} />
-            <h3>目录里没有找到这卷</h3>
-            <p>换一个关键词，或者切换到「全部」分类再看。</p>
+          <div className="sheet-blank">
+            <h3>没有找到这一卷。</h3>
+            <p>换一个词，或者在“全部”里再找。</p>
           </div>
         ) : (
           groups.map((group) => (
-            <section
-              className={`jump-group ${categoryClass(group.category)}`}
-              key={group.category}
-              aria-labelledby={`jump-group-${group.category}`}
-            >
-              <header className="jump-group__head">
-                <span className="jump-group__mark" aria-hidden="true">
-                  {CATEGORY_INFO[group.category].mark}
-                </span>
-                <h3 id={`jump-group-${group.category}`}>{CATEGORY_INFO[group.category].label}</h3>
-                <em>{CATEGORY_INFO[group.category].en}</em>
-                <span className="jump-group__count">{group.chapters.length} 卷</span>
-              </header>
-              <ul className="jump-list">
+            <section className="jump-group" key={group.category} aria-labelledby={`jump-group-${group.category}`}>
+              <h3 id={`jump-group-${group.category}`}>{CATEGORY_INFO[group.category].label}</h3>
+              <ul>
                 {group.chapters.map((chapter) => {
                   const current = chapter.id === currentChapterId;
+                  const era = eraOf(chapter);
+                  const line = (era?.line ?? chapter.synopsis).replace(/\s+/g, ' ').trim();
                   return (
                     <li key={chapter.id}>
                       <button
@@ -165,25 +139,11 @@ export function ChapterJumpDialog({
                         aria-current={current ? 'page' : undefined}
                         type="button"
                       >
-                        <span className="jump-item__main">
-                          <span className="jump-item__title">{chapter.title}</span>
-                          <span className="jump-item__meta">
-                            {chapter.declaredEpisodes} 幕
-                            <i aria-hidden="true">·</i>
-                            {chapter.declaredTrails} 条小径
-                            {chapter.synopsis && (
-                              <>
-                                <i aria-hidden="true">·</i>
-                                <span className="jump-item__synopsis">{shorten(chapter.synopsis, 52)}</span>
-                              </>
-                            )}
-                          </span>
+                        {era && <i>{era.year}</i>}
+                        <span>
+                          <strong>{chapter.title}</strong>
+                          <small>{current ? '正在读' : line || `${chapter.declaredEpisodes} 幕`}</small>
                         </span>
-                        {current ? (
-                          <span className="jump-item__badge">当前阅读</span>
-                        ) : (
-                          <IconArrowRight size={15} className="jump-item__arrow" />
-                        )}
                       </button>
                     </li>
                   );
@@ -194,9 +154,9 @@ export function ChapterJumpDialog({
         )}
       </div>
 
-      <footer className="jump-modal__foot">
-        <span>{filtered.length} / {chapters.length} 卷 · {LANGUAGE_INFO[lang].native}</span>
-        <span><kbd>Esc</kbd> 关闭</span>
+      <footer className="sheet__foot">
+        <span>{LANGUAGE_INFO[lang].native}，{filtered.length === chapters.length ? '' : `${filtered.length} / `}{chapters.length} 卷</span>
+        <span className="for-keys">Esc 关闭</span>
       </footer>
     </Modal>
   );

@@ -3,8 +3,9 @@ import JSZip from 'jszip';
 import {
   getChaptersForLang,
 } from '../core/db';
+import { chapterKey } from '../core/converter';
+import { eraOf } from '../core/eras';
 import {
-  categoryClass,
   formatDate,
   formatDateTime,
   formatShortSha,
@@ -22,24 +23,18 @@ import {
 } from '../core/packs';
 import type {
   ChangeItem,
+  ChapterMeta,
   CheckResult,
   Lang,
+  ProgressRecord,
   PullProgress,
 } from '../core/types';
 import { CATEGORY_IDS, CATEGORY_INFO, LANGS, LANGUAGE_INFO } from '../core/types';
 import { useArchive } from '../state/ArchiveContext';
 import { useToast } from '../state/ToastContext';
-import {
-  IconArrowRight,
-  IconArrowUpRight,
-  IconCheck,
-  IconDownload,
-  IconFolder,
-  IconSliders,
-  IconSparkle,
-  IconSync,
-} from './Icons';
 import { CloseButton, Modal } from './Modal';
+import { useRain } from './Storm';
+import { Ticket } from './Ticket';
 
 type Phase = 'idle' | 'checking' | 'checked' | 'pulling' | 'success' | 'error';
 
@@ -59,82 +54,24 @@ interface SyncDialogProps {
   onOpenPrefs?: () => void;
 }
 
-function CommitCard({
-  label,
-  sublabel,
-  commit,
-  emptyText,
-  tone = 'local',
-}: {
-  label: string;
-  sublabel: string;
-  commit: { sha: string; message: string; author: string; date: string; url: string } | null;
-  emptyText: string;
-  tone?: 'local' | 'remote';
-}) {
+/** First column of a changed volume: its year, or what kind of story it is. */
+function ChangeRow({ item, chapter, progress }: { item: ChangeItem; chapter?: ChapterMeta; progress?: ProgressRecord }) {
+  const year = chapter && eraOf(chapter)?.year;
+  const reading = progress?.finished
+    ? '已读完'
+    : progress && progress.percent > 0.002
+      ? `读到第 ${progress.episodeIndex + 1} 幕`
+      : '未读';
   return (
-    <div className={`commit-card commit-card--${tone} ${commit ? '' : 'is-empty'}`}>
-      <div className="commit-card__head">
-        <span>{label}</span>
-        <small>{sublabel}</small>
-      </div>
-      {commit ? (
-        <>
-          <div className="commit-card__sha">
-            <span>{commit.sha === 'local' ? 'LOCAL' : formatShortSha(commit.sha)}</span>
-            {commit.url && commit.sha !== 'local' && (
-              <a href={commit.url} target="_blank" rel="noreferrer noopener" title="在 GitHub 查看这次提交">
-                <IconArrowUpRight size={14} />
-              </a>
-            )}
-          </div>
-          <p className="commit-card__message">{commit.message}</p>
-          <p className="commit-card__meta">{commit.author} · {formatDate(commit.date, true)}</p>
-        </>
-      ) : (
-        <div className="commit-card__empty">
-          <span className="commit-card__empty-line" />
-          <p>{emptyText}</p>
-        </div>
-      )}
-    </div>
+    <li>
+      {year ? <i>{year}</i> : <small>{CATEGORY_INFO[item.category].label.replace('剧情', '')}</small>}
+      {item.title}
+      {chapter && <span>{reading}</span>}
+    </li>
   );
 }
 
-function ChangeGroup({
-  label,
-  mark,
-  items,
-  tone,
-}: {
-  label: string;
-  mark: string;
-  items: ChangeItem[];
-  tone: 'added' | 'updated' | 'removed';
-}) {
-  if (items.length === 0) return null;
-  const preview = items.slice(0, 8);
-  return (
-    <div className={`change-group change-group--${tone}`}>
-      <div className="change-group__head">
-        <span className="change-group__mark">{mark}</span>
-        <span>{label}</span>
-        <b>{items.length}</b>
-      </div>
-      <ul>
-        {preview.map((item) => (
-          <li key={item.id}>
-            <span className={`change-group__cat ${categoryClass(item.category)}`}>{CATEGORY_INFO[item.category].label}</span>
-            <span className="change-group__title">{item.title}</span>
-          </li>
-        ))}
-        {items.length > preview.length && (
-          <li className="change-group__more">还有 {items.length - preview.length} 卷……</li>
-        )}
-      </ul>
-    </div>
-  );
-}
+const CHANGE_LIMIT = 12;
 
 export function SyncDialog({ onClose, initialLang, onOpenPrefs }: SyncDialogProps) {
   const {
@@ -147,6 +84,7 @@ export function SyncDialog({ onClose, initialLang, onOpenPrefs }: SyncDialogProp
     clearUpdateResult,
     setUpdateResult,
     updatePrefs,
+    progressMap,
   } = useArchive();
   const { notify } = useToast();
 
@@ -167,8 +105,6 @@ export function SyncDialog({ onClose, initialLang, onOpenPrefs }: SyncDialogProp
   const languageInfo = LANGUAGE_INFO[selectedLang];
   const isBusy = phase === 'checking' || phase === 'pulling';
   const seedEntry = seedIndex?.seeds?.[selectedLang];
-  const localUpdate = updates[selectedLang];
-  const runningRef = useRef(false);
 
   const source = prefs.source;
 
@@ -206,7 +142,6 @@ export function SyncDialog({ onClose, initialLang, onOpenPrefs }: SyncDialogProp
   );
 
   useEffect(() => {
-    runningRef.current = false;
     abortRef.current?.abort();
     abortRef.current = null;
     operationRef.current += 1;
@@ -231,7 +166,7 @@ export function SyncDialog({ onClose, initialLang, onOpenPrefs }: SyncDialogProp
     setPhase('pulling');
     setError(null);
     setSuccessInfo(null);
-    setProgress({ phase: 'commit', current: 0, total: 1, label: '读取时间线' });
+    setProgress({ phase: 'commit', current: 0, total: 1, label: '读取上游提交' });
     try {
       const wasInstalled = Boolean(packs[selectedLang]);
       const result = await pullLanguagePack(selectedLang, source, {
@@ -259,7 +194,6 @@ export function SyncDialog({ onClose, initialLang, onOpenPrefs }: SyncDialogProp
         firstInstall: !wasInstalled,
       });
       setPhase('success');
-      notify('剧情档案已更新并重新排版', 'success');
     } catch (err) {
       if (controller.signal.aborted || op !== operationRef.current) return;
       setPhase('error');
@@ -268,7 +202,6 @@ export function SyncDialog({ onClose, initialLang, onOpenPrefs }: SyncDialogProp
   }, [
     clearUpdateResult,
     isBusy,
-    notify,
     packs,
     prefs.lastChecks,
     selectedLang,
@@ -286,7 +219,7 @@ export function SyncDialog({ onClose, initialLang, onOpenPrefs }: SyncDialogProp
     setPhase('pulling');
     setError(null);
     setSuccessInfo(null);
-    setProgress({ phase: 'download', current: 0, total: 1, label: '解封内置快照' });
+    setProgress({ phase: 'download', current: 0, total: 1, label: '载入内置快照' });
     try {
       const manifest = await installSeedPack(selectedLang, {
         force: false,
@@ -310,7 +243,6 @@ export function SyncDialog({ onClose, initialLang, onOpenPrefs }: SyncDialogProp
         commit: manifest.commit.sha,
       });
       setPhase('success');
-      notify(`${languageInfo.native} 内置快照已载入`, 'success');
     } catch (err) {
       if (controller.signal.aborted || op !== operationRef.current) return;
       setPhase('error');
@@ -319,8 +251,6 @@ export function SyncDialog({ onClose, initialLang, onOpenPrefs }: SyncDialogProp
   }, [
     clearUpdateResult,
     isBusy,
-    languageInfo.native,
-    notify,
     prefs.lastChecks,
     selectedLang,
     seedIndex,
@@ -338,7 +268,7 @@ export function SyncDialog({ onClose, initialLang, onOpenPrefs }: SyncDialogProp
       setPhase('pulling');
       setError(null);
       setSuccessInfo(null);
-      setProgress({ phase: 'download', current: 0, total: 1, label: '读取本地源目录' });
+      setProgress({ phase: 'download', current: 0, total: 1, label: '读取本地文件' });
       try {
         const langLower = selectedLang.toLowerCase();
         const selected = Array.from(files).filter((file) => {
@@ -384,17 +314,15 @@ export function SyncDialog({ onClose, initialLang, onOpenPrefs }: SyncDialogProp
           commit: 'local',
         });
         setPhase('success');
-        notify('已从本地源文件夹重新建档', 'success');
       } catch (err) {
         if (controller.signal.aborted || op !== operationRef.current) return;
         setPhase('error');
-        setError(err instanceof Error ? err.message : '本地源文件夹导入失败');
+        setError(err instanceof Error ? err.message : '本地文件夹导入失败');
       }
     },
     [
       clearUpdateResult,
       isBusy,
-      notify,
       prefs.lastChecks,
       selectedLang,
       setPackManifest,
@@ -470,7 +398,7 @@ export function SyncDialog({ onClose, initialLang, onOpenPrefs }: SyncDialogProp
       anchor.click();
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 3000);
-      notify('已导出简洁 Markdown 剧情包', 'success');
+      notify('已导出 Markdown', 'success');
     } catch (err) {
       notify(`导出失败：${err instanceof Error ? err.message : '未知错误'}`, 'error');
     } finally {
@@ -498,354 +426,236 @@ export function SyncDialog({ onClose, initialLang, onOpenPrefs }: SyncDialogProp
   const progressIndeterminate =
     phase === 'pulling' && (!progress || (progress.phase !== 'download' && progress.phase !== 'done'));
 
-  const showUpdate = Boolean(check?.hasUpdate);
-  const changeCount = check ? check.added.length + check.updated.length + check.removed.length : 0;
-  const statusPill = phase === 'pulling'
-    ? '同步中'
-    : successInfo
-      ? '已封存'
-      : localPack
-        ? check?.hasUpdate
-          ? '可更新'
-          : phase === 'checked'
-            ? '已校准'
-            : phase === 'checking'
-              ? '校准中'
-              : '已入档'
-        : '未入档';
-
-  const primaryLabel = (() => {
-    if (!localPack) return `从 GitHub 拉取 ${languageInfo.native}`;
-    if (showUpdate) {
-      if (phase === 'pulling') return '正在拉取……';
-      return changeCount > 0 ? '拉取更新并重新排版' : '同步档案记录';
-    }
-    return phase === 'checking' ? '正在检查更新……' : '重新检查更新';
-  })();
-
-  const primaryAction = () => {
-    if (isBusy) return;
-    if (!localPack || showUpdate) void runPull();
-    else void runCheck(selectedLang);
+  const cancelPull = () => {
+    abortRef.current?.abort();
+    operationRef.current += 1;
+    setProgress(null);
+    setPhase('idle');
   };
 
-  const primaryIcon = !localPack || showUpdate ? <IconDownload size={16} /> : <IconSync size={16} />;
+  const languageName = selectedLang === 'en' ? `${languageInfo.native} ` : languageInfo.native;
+  const localCount = localPack?.chapters.length ?? 0;
+  const changeCount = check ? check.added.length + check.updated.length + check.removed.length : 0;
+  // A result found in the background counts just like one asked for here.
+  const state =
+    phase === 'idle' || phase === 'checked'
+      ? !localPack
+        ? 'missing'
+        : check?.hasUpdate
+          ? 'update'
+          : phase === 'checked'
+            ? 'current'
+            : 'idle'
+      : phase;
+  useRain(state === 'update' && changeCount > 0 ? 0.34 : 0);
+
+  const view: { title: string; say: string; label?: string; stub?: string; act?: () => void } = (() => {
+    switch (state) {
+      case 'missing':
+        return {
+          title: `${languageName}还没有取回。`,
+          say: seedEntry ? '从 GitHub 取回全部剧情，或者先载入随程序附带的快照。' : '从 GitHub 取回之后，离线也能读。',
+          label: '取回剧情',
+          stub: languageInfo.native,
+          act: () => void runPull(),
+        };
+      case 'checking':
+        return { title: '正在检查更新……', say: `本地的 ${localCount} 卷照常能读。` };
+      case 'update':
+        return changeCount > 0
+          ? {
+              title: '“暴雨”来过了。',
+              say: `上游更新了 ${changeCount} 卷，进度和书签都在原处。`,
+              label: '取回更新',
+              stub: `${changeCount} 卷`,
+              act: () => void runPull(),
+            }
+          : {
+              title: '剧情没有变化。',
+              say: '上游有新的提交，但没有改到任何一卷，可以只更新本地的记录。',
+              label: '更新记录',
+              stub: '很快',
+              act: () => void runPull(),
+            };
+      case 'current':
+        return {
+          title: '“暴雨”还没有来。',
+          say: `已是最新，本地的 ${localCount} 卷和上游一致。`,
+          label: '再检查一次',
+          stub: '刚刚查过',
+          act: () => void runCheck(selectedLang),
+        };
+      case 'pulling':
+        return { title: '正在取回……', say: '只下载有变化的卷，其余沿用本地的内容。' };
+      case 'success':
+        return {
+          title: successInfo?.kind === 'seed' ? '快照已经载入。' : successInfo?.kind === 'local' ? '本地文件已经导入。' : '已经取回。',
+          say: [
+            successInfo?.added ? `新增 ${successInfo.added} 卷。` : '',
+            successInfo?.updated ? `更新 ${successInfo.updated} 卷。` : '',
+            successInfo?.removed ? `移除 ${successInfo.removed} 卷。` : '',
+            `${languageName}现在有 ${successInfo?.chapters ?? localCount} 卷，离线也能读。`,
+          ].join(''),
+          label: '回到书架',
+          stub: `${successInfo?.chapters ?? localCount} 卷`,
+          act: closeDialog,
+        };
+      case 'error':
+        return {
+          title: '没有取到更新。',
+          say: localPack ? `本地的 ${localCount} 卷照常能读。` : '本地还没有这个语种，可以稍后再试。',
+          label: '再试一次',
+          stub: languageInfo.native,
+          act: () => (localPack && !check?.hasUpdate ? void runCheck(selectedLang) : void runPull()),
+        };
+      default:
+        return {
+          title: `本地有 ${localCount} 卷。`,
+          say: '可以检查上游有没有更新。',
+          label: '检查更新',
+          stub: languageInfo.native,
+          act: () => void runCheck(selectedLang),
+        };
+    }
+  })();
+
+  const changes = state === 'update' && check?.changeDetails
+    ? ([
+        ['新增', check.changeDetails.added],
+        ['有改动', check.changeDetails.updated],
+        ['上游已移除', check.changeDetails.removed],
+      ] as const).filter(([, items]) => items.length > 0)
+    : [];
+  const localChapter = (id: string) => localPack?.chapters.find((chapter) => chapter.id === id);
 
   return (
-    <Modal onClose={closeDialog} className="sync-modal" labelledBy="sync-title" locked={phase === 'pulling'}>
-      <div className="sync-modal__inner">
-        <header className="sync-head">
-          <div>
-            <span className="modal-kicker">TIMELINE CALIBRATION · 时间线校准</span>
-            <h2 id="sync-title">档案同步</h2>
-            <p>连接上游剧情仓库，检测更新并重新整理为简洁 Markdown。已下载的档案离线可读。</p>
+    <Modal onClose={closeDialog} className="sheet sync-modal" labelledBy="sync-title" locked={phase === 'pulling'}>
+      <div className="sync" data-state={state}>
+        <CloseButton onClick={closeDialog} label="关闭同步" />
+        <div className="sync__lead">
+          <div role="status">
+            <h2 id="sync-title">{view.title}</h2>
+            <p className="sync__say">{view.say}</p>
           </div>
-          <CloseButton onClick={closeDialog} label="关闭同步面板" />
-        </header>
-
-        <div className="sync-body">
-          <aside className="sync-langs" aria-label="选择语种">
-            <span className="sync-langs__label">语种档案 / LANGUAGES</span>
-            <div className="sync-langs__list">
-              {LANGS.map((lang) => {
-                const pack = packs[lang];
-                const info = LANGUAGE_INFO[lang];
-                const badgeUpdate = updates[lang]?.hasUpdate;
-                return (
-                  <button
-                    key={lang}
-                    className={`sync-lang ${selectedLang === lang ? 'is-active' : ''} ${pack ? '' : 'is-missing'}`}
-                    onClick={() => setSelectedLang(lang)}
-                    disabled={phase === 'pulling'}
-                    type="button"
-                  >
-                    <span className="sync-lang__main">
-                      <b>{info.native}</b>
-                      <small>{info.label} · {info.htmlLang}</small>
-                    </span>
-                    <span className="sync-lang__side">
-                      {pack ? (
-                        <>
-                          <em>{pack.chapters.length} 卷</em>
-                          {badgeUpdate && <i className="sync-lang__dot" title="有可用更新" />}
-                        </>
-                      ) : (
-                        <em>{seedIndex?.seeds?.[lang] ? '可拉取 · 有内置' : '未入档'}</em>
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="sync-langs__note">
-              <IconSparkle size={14} />
-              <p>国服与国际服进度不同，每个语种按上游各自的版本基线收录。</p>
-            </div>
-          </aside>
-
-          <section className="sync-main">
-            <div className="sync-main__head">
-              <div>
-                <span className="sync-main__lang">{languageInfo.htmlLang.toUpperCase()} · {languageInfo.label}</span>
-                <h3>{languageInfo.native}</h3>
+          {phase === 'error' && error && <p className="sync__error" role="alert">{error}</p>}
+          {phase === 'pulling' && (
+            <div className="sync__progress">
+              <div className={progressIndeterminate ? 'is-indeterminate' : ''}>
+                <span style={{ width: `${progressPercent}%` }} />
               </div>
-              <span className={`sync-status sync-status--${phase}`}>
-                <i />
-                {statusPill}
-              </span>
+              <p>
+                {progress?.label ?? '正在取回'}
+                <span>
+                  {progress?.phase === 'download' && progress.total > 0
+                    ? `${progress.current} / ${progress.total}`
+                    : progressLabel(progress?.phase ?? 'commit')}
+                </span>
+              </p>
             </div>
-
-            <div className="commit-compare">
-              <CommitCard
-                label="当前档案"
-                sublabel="LOCAL"
-                commit={localPack ? localPack.commit : null}
-                emptyText="这个语种还没有入档。"
-                tone="local"
-              />
-              <span className="commit-compare__arrow" aria-hidden="true">
-                <IconArrowRight size={18} />
-              </span>
-              <CommitCard
-                label="上游时间线"
-                sublabel="UPSTREAM"
-                commit={check?.remoteCommit ?? (phase === 'success' ? localPack?.commit ?? null : null)}
-                emptyText={phase === 'checking' ? '正在读取上游时间线……' : localPack ? '尚未校准，点击下方按钮检查更新。' : '拉取后会显示上游提交。'}
-                tone="remote"
-              />
-            </div>
-
-            {phase === 'checking' && (
-              <div className="sync-checking" role="status">
-                <span className="sync-spinner" aria-hidden="true" />
-                <div>
-                  <strong>正在校准时间线</strong>
-                  <p>读取上游分支最新提交与目录树，请稍候……</p>
-                </div>
-              </div>
-            )}
-
-            {phase === 'error' && error && (
-              <div className="sync-error" role="alert">
-                <div className="sync-error__mark">!</div>
-                <div>
-                  <strong>同步没有完成</strong>
-                  <p>{error}</p>
-                  <small>你仍然可以阅读本地已有档案，也可以改用「从本地源文件夹导入」。</small>
-                </div>
-              </div>
-            )}
-
+          )}
+          <div className="sync__go">
+            {view.act && <Ticket label={view.label} stub={view.stub} onClick={view.act} />}
             {phase === 'pulling' && (
-              <div className="sync-progress" role="status" aria-live="polite">
-                <div className="sync-progress__head">
-                  <strong>{progress?.label ?? '正在拉取档案'}</strong>
-                  <span>
-                    {progress?.phase === 'download' && progress.total > 0
-                      ? `${progress.current} / ${progress.total}`
-                      : progressLabel(progress?.phase ?? 'commit')}
-                  </span>
-                </div>
-                <div className={`sync-progress__track ${progressIndeterminate ? 'is-indeterminate' : ''}`}>
-                  <span style={{ width: `${progressPercent}%` }} />
-                </div>
-                <div className="sync-progress__foot">
-                  <span>{progress?.detail ?? '下载后会自动移除导航、重复原文与折叠异文，并重新排版。'}</span>
-                  <button className="text-btn text-btn--danger" onClick={() => abortRef.current?.abort()} type="button">
-                    取消
-                  </button>
-                </div>
-              </div>
+              <button className="plain-btn" onClick={cancelPull} type="button">取消</button>
             )}
-
-            {phase === 'checked' && check && !check.hasUpdate && (
-              <div className="sync-result sync-result--ok">
-                <div className="sync-result__stamp">
-                  <IconCheck size={20} />
-                </div>
-                <div>
-                  <span className="sync-result__kicker">IN SYNC</span>
-                  <h4>时间线已经对齐</h4>
-                  <p>
-                    当前档案与上游 <code>{source.branch}</code> 分支的最新提交一致，没有需要拉取的新剧情。
-                  </p>
-                </div>
-              </div>
+            {state === 'update' && (
+              <button className="plain-btn" onClick={closeDialog} type="button">以后再说</button>
             )}
-
-            {phase === 'checked' && check?.hasUpdate && (
-              <div className="sync-result sync-result--update">
-                <div className="sync-result__head">
-                  <div>
-                    <span className="sync-result__kicker">
-                      {changeCount > 0 ? 'NEW FILES DETECTED' : 'TIMELINE DRIFT'}
-                    </span>
-                    <h4>
-                      {check.added.length + check.updated.length + check.removed.length > 0
-                        ? '发现可以拉取的新内容'
-                        : '时间线可以对齐'}
-                    </h4>
-                  </div>
-                  {changeCount > 0 && (
-                    <div className="sync-result__counts">
-                      <span className="sync-count sync-count--added">新增 <b>{check.added.length}</b></span>
-                      <span className="sync-count sync-count--updated">更新 <b>{check.updated.length}</b></span>
-                      <span className="sync-count sync-count--removed">移除 <b>{check.removed.length}</b></span>
-                    </div>
-                  )}
-                </div>
-                {(check.added.length > 0 || check.updated.length > 0 || check.removed.length > 0) ? (
-                  <div className="change-groups">
-                    {check.changeDetails && (
-                      <>
-                        <ChangeGroup label="新增卷宗" mark="+" items={check.changeDetails.added} tone="added" />
-                        <ChangeGroup label="更新卷宗" mark="~" items={check.changeDetails.updated} tone="updated" />
-                        <ChangeGroup label="移除卷宗" mark="−" items={check.changeDetails.removed} tone="removed" />
-                      </>
-                    )}
-                    {!check.changeDetails && (
-                      <div className="change-fallback">
-                        新增 {check.added.length} 章，更新 {check.updated.length} 章，移除 {check.removed.length} 章。
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <p className="sync-result__note">
-                    上游有新提交，但这些改动没有触及剧情章节。同步后会更新档案记录与语种元数据。
-                  </p>
-                )}
-                <p className="sync-result__footnote">
-                  只会下载发生变化的章节，其余 {Math.max(0, (localPack?.chapters.length ?? 0) - check.updated.length - check.removed.length)} 卷直接复用本地已转换的内容。
-                </p>
-              </div>
+            {!localPack && seedEntry && !isBusy && (
+              <button className="plain-btn" onClick={() => void runSeed()} type="button">载入内置快照</button>
             )}
-
-            {phase === 'idle' && localPack && (
-              <div className="sync-idle">
-                <p>这个语种已经入档。点击「重新检查更新」查看上游是否发布了新的剧情。</p>
-              </div>
-            )}
-
-            {phase === 'success' && successInfo && (
-              <div className="sync-result sync-result--success">
-                <div className="sync-result__stamp sync-result__stamp--big">
-                  <IconCheck size={26} />
-                </div>
-                <div>
-                  <span className="sync-result__kicker">ARCHIVED · 已封存</span>
-                  <h4>
-                    {successInfo.kind === 'seed'
-                      ? '内置快照已载入书架'
-                      : successInfo.kind === 'local'
-                        ? '本地源文件夹已重新建档'
-                        : successInfo.firstInstall
-                          ? '档案已从 GitHub 拉取入档'
-                          : successInfo.added + successInfo.updated > 0
-                          ? '更新已拉取并重新排版'
-                          : '档案记录已同步'}
-                  </h4>
-                  <p>
-                    {languageInfo.native} 剧情包现在包含 <b>{successInfo.chapters}</b> 卷。
-                    {successInfo.added > 0 && ` 新增 ${successInfo.added} 卷，`}
-                    {successInfo.updated > 0 && `更新 ${successInfo.updated} 卷，`}
-                    {successInfo.removed > 0 && `移除 ${successInfo.removed} 卷，`}
-                    所有章节已保存到本机，可以离线阅读。
-                  </p>
-                  <div className="sync-success__meta">
-                    <span>提交 {successInfo.commit === 'local' ? '本地导入' : formatShortSha(successInfo.commit)}</span>
-                    <span>·</span>
-                    <span>{formatDateTime(new Date())}</span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div className="sync-actions">
-              {phase !== 'success' && (
-                <>
-                  <button
-                    className="btn btn--primary"
-                    onClick={primaryAction}
-                    disabled={isBusy}
-                    type="button"
-                  >
-                    {primaryIcon}
-                    {primaryLabel}
-                  </button>
-                  {!localPack && seedEntry && (
-                    <button className="btn btn--ghost-dark" onClick={() => void runSeed()} disabled={isBusy} type="button">
-                      <IconSparkle size={16} />
-                      载入内置快照
-                    </button>
-                  )}
-                  {localPack && phase !== 'checked' && phase !== 'error' && (
-                    <button className="btn btn--ghost-dark" onClick={() => void runPull()} disabled={isBusy} type="button">
-                      <IconDownload size={16} />
-                      完整拉取并重新排版
-                    </button>
-                  )}
-                </>
-              )}
-              {phase === 'success' && (
-                <>
-                  <button className="btn btn--primary" onClick={closeDialog} type="button">
-                    <IconCheck size={16} />
-                    回到书架继续阅读
-                  </button>
-                </>
-              )}
+          </div>
+          {!isBusy && phase !== 'success' && (
+            <div className="sync__more">
               {localPack && (
-                <button className="btn btn--ghost-dark" onClick={() => void exportPack()} disabled={exporting || isBusy} type="button">
-                  <IconDownload size={16} />
-                  {exporting ? '正在打包……' : '导出 Markdown 压缩包'}
+                <button className="plain-btn" onClick={() => void runPull()} type="button">全部重新取回</button>
+              )}
+              <button
+                className="plain-btn"
+                onClick={chooseFolder}
+                disabled={exporting}
+                title={`连不上 GitHub 时，可以选择上游仓库的 ${selectedLang} 文件夹或整个仓库`}
+                type="button"
+              >
+                从本地文件夹导入
+              </button>
+              {localPack && (
+                <button className="plain-btn" onClick={() => void exportPack()} disabled={exporting} type="button">
+                  {exporting ? '正在打包……' : '导出 Markdown'}
                 </button>
               )}
-              {phase !== 'success' && (
-                <button className="btn btn--ghost-dark" onClick={chooseFolder} disabled={isBusy || exporting} type="button">
-                  <IconFolder size={16} />
-                  从本地源文件夹导入
-                </button>
-              )}
-              <input ref={folderRef} type="file" multiple hidden onChange={onFolderChange} />
             </div>
+          )}
+          <input ref={folderRef} type="file" multiple hidden onChange={onFolderChange} />
+        </div>
 
-            {phase !== 'success' && (
-              <div className="sync-local-hint">
-                <IconFolder size={15} />
-                <p>
-                  无法连接 GitHub？也可以选择上游仓库的 <code>{selectedLang}</code> 语言文件夹（或整个仓库根目录），
-                  在本机完成转换与建档。此操作会重新生成该语种的本地档案。
-                </p>
-              </div>
-            )}
+        <div className="sync__side">
+          {changes.map(([label, items]) => (
+            <section className="sync__changes" key={label}>
+              <h3>{label}</h3>
+              <ul>
+                {items.slice(0, CHANGE_LIMIT).map((item) => (
+                  <ChangeRow
+                    key={item.id}
+                    item={item}
+                    chapter={localChapter(item.id)}
+                    progress={progressMap[chapterKey(selectedLang, item.id)]}
+                  />
+                ))}
+              </ul>
+              {items.length > CHANGE_LIMIT && <p>还有 {items.length - CHANGE_LIMIT} 卷</p>}
+            </section>
+          ))}
+          <section className="sync__langs">
+            <h3>语种</h3>
+            {LANGS.map((lang) => {
+              const pack = packs[lang];
+              return (
+                <button
+                  key={lang}
+                  className={`sync-lang ${selectedLang === lang ? 'is-active' : ''}`}
+                  onClick={() => setSelectedLang(lang)}
+                  aria-pressed={selectedLang === lang}
+                  disabled={phase === 'pulling'}
+                  type="button"
+                >
+                  {LANGUAGE_INFO[lang].native}
+                  <span>
+                    {!pack
+                      ? seedIndex?.seeds?.[lang] ? '有内置快照' : '未取回'
+                      : updates[lang]?.hasUpdate ? '有更新' : `${pack.chapters.length} 卷`}
+                  </span>
+                </button>
+              );
+            })}
           </section>
         </div>
 
-        <footer className="sync-foot">
-          <div className="sync-foot__source">
-            <span className="sync-foot__source-label">数据源</span>
-            <a href={`https://github.com/${source.owner}/${source.repo}`} target="_blank" rel="noreferrer noopener">
-              {source.owner}/{source.repo}
-            </a>
-            <span className="sync-foot__branch">{source.branch}</span>
-            {source.token.trim() && <span className="sync-foot__token">Token 已启用</span>}
-          </div>
-          <div className="sync-foot__right">
-            <span>GitHub API 未登录限 60 次/小时</span>
-            {onOpenPrefs && (
-              <button
-                className="text-btn"
-                onClick={() => {
-                  abortRef.current?.abort();
-                  onClose();
-                  onOpenPrefs();
-                }}
-                type="button"
-              >
-                <IconSliders size={15} /> 数据源设置
-              </button>
-            )}
-          </div>
+        <footer className="sync__foot">
+          {localPack && (
+            <span>
+              本地{localPack.commit.sha === 'local' ? '：从文件夹导入' : ` ${formatShortSha(localPack.commit.sha)}，${formatDate(localPack.commit.date, true)}`}
+            </span>
+          )}
+          {check?.remoteCommit && (
+            <span>上游 {formatShortSha(check.remoteCommit.sha)}，{formatDate(check.remoteCommit.date, true)}</span>
+          )}
+          <a href={`https://github.com/${source.owner}/${source.repo}`} target="_blank" rel="noreferrer noopener">
+            {source.owner}/{source.repo}（{source.branch}）
+          </a>
+          <span>{source.token.trim() ? '已使用访问令牌' : '未登录 GitHub，每小时限 60 次请求'}</span>
+          {onOpenPrefs && (
+            <button
+              className="plain-btn"
+              onClick={() => {
+                closeDialog();
+                onOpenPrefs();
+              }}
+              type="button"
+            >
+              数据源设置
+            </button>
+          )}
         </footer>
       </div>
     </Modal>

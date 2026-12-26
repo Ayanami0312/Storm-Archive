@@ -453,12 +453,12 @@ export async function pullLanguagePack(
   const local = options.local !== undefined ? options.local : await getPack(lang);
   let remoteCommit = options.remoteCommit;
   if (!remoteCommit) {
-    report({ phase: 'commit', current: 0, total: 1, label: '读取时间线' });
+    report({ phase: 'commit', current: 0, total: 1, label: '读取上游提交' });
     remoteCommit = await fetchLatestCommit(source, { signal: options.signal });
   }
   let tree = options.tree;
   if (!tree) {
-    report({ phase: 'tree', current: 0, total: 1, label: '校对卷宗目录', detail: remoteCommit.sha.slice(0, 10) });
+    report({ phase: 'tree', current: 0, total: 1, label: '核对目录', detail: remoteCommit.sha.slice(0, 10) });
     tree = await fetchTree(source, remoteCommit.sha, { signal: options.signal });
   }
   report({ phase: 'readme', current: 0, total: 1, label: '读取总目录' });
@@ -503,7 +503,7 @@ export async function pullLanguagePack(
     phase: 'download',
     current: 0,
     total: totalWork,
-    label: totalWork ? `准备拉取 ${totalWork} 份章节` : '校对本地章节',
+    label: totalWork ? `准备取回 ${totalWork} 卷` : '核对本地内容',
   });
 
   const downloadResults = new Map<string, DownloadResult>();
@@ -537,7 +537,7 @@ export async function pullLanguagePack(
           phase: 'download',
           current: completed,
           total: totalWork,
-          label: `拉取 ${item.entry.id} · ${item.entry.title}`,
+          label: `取回《${item.entry.title}》`,
           detail: item.entry.relativePath,
         });
         return item.entry.id;
@@ -605,7 +605,7 @@ export async function pullLanguagePack(
       const stored = await getChapter(lang, entry.id);
       if (!stored) {
         // IndexedDB is inconsistent with the manifest: fetch this chapter after all.
-        throw new Error(`本地章节 ${entry.id} 缺失，请重新导入或重试拉取`);
+        throw new Error(`本地章节 ${entry.id} 缺失，请重新导入或再取回一次`);
       }
       const parsed = parseCleanMarkdown(stored.markdown);
       const updatedStored: StoredChapter = { ...stored, meta, pulledAt: fetchedAt };
@@ -632,9 +632,9 @@ export async function pullLanguagePack(
     files,
     lastAdded: local ? added : [],
   };
-  report({ phase: 'save', current: 0, total: 1, label: '封存档案' });
+  report({ phase: 'save', current: 0, total: 1, label: '保存到本地' });
   await putPackBundle(manifest, writeChapters, writeSearch, removed);
-  report({ phase: 'done', current: 1, total: 1, label: '档案已更新' });
+  report({ phase: 'done', current: 1, total: 1, label: '已取回' });
   return {
     manifest,
     added,
@@ -791,9 +791,9 @@ export async function importLocalSource(
     files,
     lastAdded: local ? added : [],
   };
-  report({ phase: 'save', current: 0, total: 1, label: '封存本地档案' });
+  report({ phase: 'save', current: 0, total: 1, label: '保存到本地' });
   await putPackBundle(manifest, writeChapters, writeSearch, removed);
-  report({ phase: 'done', current: 1, total: 1, label: '本地档案已导入' });
+  report({ phase: 'done', current: 1, total: 1, label: '已导入' });
   return {
     manifest,
     added,

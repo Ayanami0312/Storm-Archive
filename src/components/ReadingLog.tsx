@@ -5,7 +5,6 @@ import {
   toggleFavorite,
 } from '../core/db';
 import {
-  categoryClass,
   formatDateTime,
   formatRelativeTime,
 } from '../core/format';
@@ -14,27 +13,21 @@ import { CATEGORY_INFO, LANGUAGE_INFO } from '../core/types';
 import { useArchive } from '../state/ArchiveContext';
 import { useToast } from '../state/ToastContext';
 import { navigate, readRoute } from '../state/useHashRoute';
-import { Kicker, Stamp } from './Artifacts';
+import { ArchivePlate } from './ArchivePlate';
 import {
-  IconArrowLeft,
-  IconArrowRight,
-  IconBookOpen,
-  IconBookmark,
-  IconBookmarkFilled,
-  IconCheck,
-  IconHistory,
   IconStar,
   IconStarFilled,
   IconTrash,
 } from './Icons';
+import { Ticket } from './Ticket';
 
 type LogFilter = 'reading' | 'finished' | 'favorites' | 'all';
 
-const FILTERS: Array<{ id: LogFilter; label: string; en: string }> = [
-  { id: 'reading', label: '在读', en: 'READING' },
-  { id: 'finished', label: '已读完', en: 'FINISHED' },
-  { id: 'favorites', label: '收藏', en: 'STARRED' },
-  { id: 'all', label: '全部', en: 'ALL' },
+const FILTERS: Array<{ id: LogFilter; label: string }> = [
+  { id: 'reading', label: '在读' },
+  { id: 'finished', label: '已读完' },
+  { id: 'favorites', label: '收藏' },
+  { id: 'all', label: '全部' },
 ];
 
 function recordMatches(record: ProgressRecord, filter: LogFilter): boolean {
@@ -51,7 +44,6 @@ export function ReadingLog() {
   const { notify } = useToast();
   const [filter, setFilter] = useState<LogFilter>('reading');
   const [bookmarks, setBookmarks] = useState<BookmarkRecord[]>([]);
-  const [bookmarkFilter, setBookmarkFilter] = useState<'all' | 'valid'>('all');
 
   const loadBookmarks = useCallback(async () => {
     try {
@@ -92,9 +84,9 @@ export function ReadingLog() {
   }, [counts.reading, counts.all]);
 
   const visible = records.filter((record) => recordMatches(record, filter));
+  const [onlyValid, setOnlyValid] = useState(false);
   const bookmarkValid = (bookmark: BookmarkRecord): boolean =>
     Boolean(packs[bookmark.lang]?.chapters.some((chapter) => chapter.id === bookmark.chapterId));
-  const visibleBookmarks = bookmarks.filter((bookmark) => bookmarkFilter === 'all' || bookmarkValid(bookmark));
 
   const onToggleFavorite = async (record: ProgressRecord) => {
     try {
@@ -133,219 +125,137 @@ export function ReadingLog() {
     );
   };
 
+  if (counts.all === 0 && bookmarks.length === 0) {
+    return (
+      <div className="library-sheet log-sheet blank-page">
+        <div className="blank-page__ghost" aria-hidden="true">Empty</div>
+        <h1>还没有阅读记录。</h1>
+        <p>翻开任意一卷，读到哪里会自动记下来，只存在这台设备上。</p>
+        <div className="blank-page__actions">
+          <Ticket label="去档案室" stub="选一卷" onClick={() => navigate('#/')} />
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="library log-page">
-      <div className="library-sheet log-sheet">
-        <header className="masthead masthead--log">
-          <div className="masthead__brand">
-            <Kicker>READING LOG · PERSONAL ARCHIVE</Kicker>
-            <h1 className="masthead__title">
-              <span>阅览记录</span>
-              <em>READING LOG</em>
-            </h1>
-            <p className="masthead__tagline">读过的故事，会留下折痕。</p>
-          </div>
-          <div className="masthead__side masthead__side--log">
-            <button className="btn btn--ghost-dark" onClick={() => navigate('#/')} type="button">
-              <IconArrowLeft size={16} /> 返回档案室
+    <div className="library-sheet log-sheet">
+      <section className="log-files" aria-labelledby="log-files-title">
+        <h1 id="log-files-title">阅读记录</h1>
+        <div className="category-tabs" role="tablist" aria-label="筛选记录">
+          {FILTERS.map((item) => (
+            <button
+              key={item.id}
+              className={`category-tab ${filter === item.id ? 'is-active' : ''}`}
+              onClick={() => setFilter(item.id)}
+              role="tab"
+              aria-selected={filter === item.id}
+              type="button"
+            >
+              {item.label}
+              <i>{counts[item.id]}</i>
             </button>
-          </div>
-        </header>
-        <div className="dateline">
-          <span className="dateline__left">
-            <span>PERSONAL RECORD</span>
-            <i />
-            <span>{records.length} 卷有阅读痕迹</span>
-            <i />
-            <span>{bookmarks.length} 枚书签</span>
-          </span>
-          <span className="dateline__motto">“把故事读完，是对作者最好的回礼。”</span>
-          <span className="dateline__right">仅保存在本机</span>
+          ))}
         </div>
 
-        <div className="log-stats">
-          <div className="log-stat">
-            <span className="log-stat__num">{counts.reading}</span>
-            <span className="log-stat__label">正在读</span>
-            <small>READING</small>
-          </div>
-          <div className="log-stat">
-            <span className="log-stat__num">{counts.finished}</span>
-            <span className="log-stat__label">已读完</span>
-            <small>FINISHED</small>
-          </div>
-          <div className="log-stat">
-            <span className="log-stat__num">{counts.favorites}</span>
-            <span className="log-stat__label">收藏</span>
-            <small>STARRED</small>
-          </div>
-          <div className="log-stat">
-            <span className="log-stat__num">{bookmarks.length}</span>
-            <span className="log-stat__label">书签</span>
-            <small>BOOKMARKS</small>
-          </div>
-        </div>
-
-        <div className="log-layout">
-          <section className="log-files" aria-labelledby="log-files-title">
-            <div className="log-section-head">
-              <div>
-                <Kicker>YOUR FILES</Kicker>
-                <h2 id="log-files-title">卷宗</h2>
-              </div>
-              <div className="log-filters" role="tablist" aria-label="筛选卷宗">
-                {FILTERS.map((item) => (
+        {visible.length === 0 ? (
+          <p className="log-empty">这里还没有记录。</p>
+        ) : (
+          <ul className="log-list">
+            {visible.map((record) => {
+              const chapter = packs[record.lang]!.chapters.find((item) => item.id === record.chapterId)!;
+              return (
+                <li className="log-file" key={record.key}>
+                  <button className="log-file__main" onClick={() => openRecord(record)} type="button">
+                    <ArchivePlate volume={chapter} />
+                    <span className="log-file__content">
+                      <strong className="log-file__title" lang={LANGUAGE_INFO[record.lang].htmlLang}>
+                        {record.chapterTitle}
+                      </strong>
+                      <span className="log-file__kicker">
+                        {CATEGORY_INFO[record.category].label} · {LANGUAGE_INFO[record.lang].native} · {formatRelativeTime(record.updatedAt)}
+                      </span>
+                    </span>
+                    <span className="log-file__state">
+                      {record.finished
+                        ? '已读完'
+                        : record.percent > 0.002
+                          ? `第 ${record.episodeIndex + 1} 幕，共 ${chapter.declaredEpisodes} 幕`
+                          : '未读'}
+                    </span>
+                  </button>
                   <button
-                    key={item.id}
-                    className={`log-filter ${filter === item.id ? 'is-active' : ''}`}
-                    onClick={() => setFilter(item.id)}
-                    role="tab"
-                    aria-selected={filter === item.id}
+                    className={`log-file__fav icon-btn ${record.favorite ? 'is-on' : ''}`}
+                    onClick={() => void onToggleFavorite(record)}
+                    aria-label={record.favorite ? '取消收藏' : '收藏'}
+                    title={record.favorite ? '取消收藏' : '收藏'}
                     type="button"
                   >
-                    {item.label}
-                    <span>{counts[item.id]}</span>
+                    {record.favorite ? <IconStarFilled size={18} /> : <IconStar size={18} />}
                   </button>
-                ))}
-              </div>
-            </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
-            {visible.length === 0 ? (
-              <div className="log-empty">
-                <IconBookOpen size={34} />
-                <h3>这一格还没有故事</h3>
-                <p>去档案室翻开一卷吧，读过的章节会自动留下进度与折痕。</p>
-                <button className="btn btn--small btn--primary" onClick={() => navigate('#/')} type="button">
-                  去档案室
-                </button>
-              </div>
-            ) : (
-              <ul className="log-file-list">
-                {visible.map((record) => {
-                  const chapter = packs[record.lang]?.chapters.find((item) => item.id === record.chapterId);
-                  const percent = Math.round(record.percent * 100);
-                  return (
-                    <li className={`log-file ${categoryClass(record.category)}`} key={record.key}>
-                      <button className="log-file__main" onClick={() => openRecord(record)} type="button">
-                        <span className="log-file__mark" aria-hidden="true">
-                          {CATEGORY_INFO[record.category].mark}
-                        </span>
-                        <span className="log-file__content">
-                          <span className="log-file__kicker">
-                            {CATEGORY_INFO[record.category].label} · {LANGUAGE_INFO[record.lang].native}
-                          </span>
-                          <strong className="log-file__title">{record.chapterTitle}</strong>
-                          <span className="log-file__meta">
-                            {chapter ? `${chapter.declaredEpisodes} 幕 · ${chapter.declaredTrails} 条小径 · ` : ''}
-                            {record.episodeIndex + 1 > 0 ? `第 ${record.episodeIndex + 1} 幕` : '卷首'} · {formatRelativeTime(record.updatedAt)}
-                          </span>
-                          <span className="log-file__progress">
-                            <span className="log-file__track"><i style={{ width: `${Math.max(2, percent)}%` }} /></span>
-                            <span className="log-file__percent">{record.finished ? '已读完' : `${percent}%`}</span>
-                          </span>
-                        </span>
-                        {record.finished && (
-                          <span className="log-file__stamp">
-                            <IconCheck size={13} /> 已阅
-                          </span>
-                        )}
-                        <span className="log-file__arrow" aria-hidden="true">
-                          <IconArrowRight size={17} />
-                        </span>
-                      </button>
-                      <button
-                        className={`log-file__fav icon-btn ${record.favorite ? 'is-on' : ''}`}
-                        onClick={() => void onToggleFavorite(record)}
-                        aria-label={record.favorite ? '取消收藏' : '收藏'}
-                        title={record.favorite ? '取消收藏' : '收藏这卷档案'}
-                        type="button"
-                      >
-                        {record.favorite ? <IconStarFilled size={17} /> : <IconStar size={17} />}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-
-          <aside className="log-bookmarks" aria-labelledby="log-bookmarks-title">
-            <div className="log-section-head">
-              <div>
-                <Kicker>BOOKMARKS</Kicker>
-                <h2 id="log-bookmarks-title">书签</h2>
-              </div>
-              <div className="log-bookmark-toggle">
-                <button
-                  className={bookmarkFilter === 'all' ? 'is-active' : ''}
-                  onClick={() => setBookmarkFilter('all')}
-                  type="button"
-                >
-                  全部
-                </button>
-                <button
-                  className={bookmarkFilter === 'valid' ? 'is-active' : ''}
-                  onClick={() => setBookmarkFilter('valid')}
-                  type="button"
-                >
-                  可打开
-                </button>
-              </div>
-            </div>
-
-            {visibleBookmarks.length === 0 ? (
-              <div className="log-empty log-empty--bookmark">
-                <IconBookmark size={30} />
-                <h3>{bookmarks.length === 0 ? '还没有夹过书签' : '没有符合条件的书签'}</h3>
-                <p>在阅读器里读到喜欢的段落时，按 B 键或打开「书签」，就可以把它夹在这里。</p>
-              </div>
-            ) : (
-              <ul className="log-bookmark-list">
-                {visibleBookmarks.map((bookmark) => {
-                  const valid = bookmarkValid(bookmark);
-                  return (
-                    <li className="log-bookmark" key={bookmark.id}>
-                      <button
-                        className="log-bookmark__main"
-                        onClick={() => openBookmark(bookmark)}
-                        disabled={!valid}
-                        type="button"
-                      >
-                        <span className="log-bookmark__top">
-                          <span className={`log-bookmark__cat ${categoryClass(bookmark.category)}`}>
-                            <IconBookmarkFilled size={12} />
-                            {LANGUAGE_INFO[bookmark.lang].short} · {CATEGORY_INFO[bookmark.category].label}
-                          </span>
-                          <span className="log-bookmark__date">{formatRelativeTime(bookmark.createdAt)}</span>
-                        </span>
-                        <strong>{bookmark.chapterTitle}</strong>
-                        <span className="log-bookmark__ep">{bookmark.episodeTitle}</span>
-                        <span className="log-bookmark__excerpt">{bookmark.excerpt}</span>
-                        {!valid && <span className="log-bookmark__invalid">所在语种档案已被移除</span>}
-                      </button>
-                      <button
-                        className="log-bookmark__delete icon-btn"
-                        onClick={() => void onDeleteBookmark(bookmark)}
-                        aria-label="删除书签"
-                        title={`夹入于 ${formatDateTime(bookmark.createdAt)} · 点击删除`}
-                        type="button"
-                      >
-                        <IconTrash size={15} />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </aside>
+      <section className="log-bookmarks" aria-labelledby="log-bookmarks-title">
+        <div className="log-bookmarks__head">
+          <h2 id="log-bookmarks-title">书签</h2>
+          {bookmarks.some((bookmark) => !bookmarkValid(bookmark)) && (
+            <button
+              className="plain-btn"
+              onClick={() => setOnlyValid((value) => !value)}
+              aria-pressed={onlyValid}
+              type="button"
+            >
+              {onlyValid ? '显示全部书签' : '只看能打开的'}
+            </button>
+          )}
         </div>
-
-        <footer className="log-footer">
-          <span><IconHistory size={15} /> 阅读记录按最近翻阅时间排序</span>
-          <Stamp tone="ink">LOCAL ONLY</Stamp>
-          <span>清除记录可在「设置 → 本地数据」中完成</span>
-        </footer>
-      </div>
+        {bookmarks.length === 0 ? (
+          <p className="log-empty">
+            还没有书签。
+            <span className="for-keys">读到想留下的句子，按 <kbd>B</kbd>。</span>
+            <span className="for-touch">读到想留下的句子，点一下“书签”。</span>
+          </p>
+        ) : (
+          <ul className="log-list">
+            {bookmarks.filter((bookmark) => !onlyValid || bookmarkValid(bookmark)).map((bookmark) => {
+              const valid = bookmarkValid(bookmark);
+              return (
+                <li className="log-bookmark" key={bookmark.id}>
+                  <button
+                    className="log-bookmark__main"
+                    onClick={() => openBookmark(bookmark)}
+                    disabled={!valid}
+                    type="button"
+                  >
+                    <span className="log-bookmark__excerpt" lang={LANGUAGE_INFO[bookmark.lang].htmlLang}>
+                      {bookmark.excerpt}
+                    </span>
+                    <span className="log-bookmark__from">
+                      {bookmark.chapterTitle}，{bookmark.episodeTitle} · {formatRelativeTime(bookmark.createdAt)}
+                      {!valid && <em>这个语种已不在本地，暂时打不开</em>}
+                    </span>
+                  </button>
+                  <button
+                    className="log-bookmark__delete icon-btn"
+                    onClick={() => void onDeleteBookmark(bookmark)}
+                    aria-label="删除书签"
+                    title={`删除（${formatDateTime(bookmark.createdAt)} 添加）`}
+                    type="button"
+                  >
+                    <IconTrash size={16} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      <p className="log-footer">记录与书签只存在这台设备上，可在“设置”的“本地数据”里清除。</p>
     </div>
   );
 }

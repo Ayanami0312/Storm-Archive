@@ -58,6 +58,7 @@ await page.waitForTimeout(200);
 await page.evaluate(() => { location.hash = '#/read/zh-CN/101'; });
 await page.waitForSelector('.reading-canvas', { timeout: 15000 });
 await page.waitForTimeout(500);
+await page.locator('button[aria-label="展开目录"]').click();
 await page.locator('.toc-item').nth(7).click();
 await page.waitForTimeout(1200);
 const activeToc = await page.locator('.toc-item.is-active .toc-item__title').innerText();
@@ -80,7 +81,7 @@ await shot(page, 'qa-log-old-screen');
 console.log('page errors:', errors);
 await context.close();
 
-// One-time migration from the former default theme to Old Screen.
+// One-time migration from the former default themes to Night Show.
 const migrateContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'zh-CN' });
 await migrateContext.addInitScript(() => {
   localStorage.setItem('storm-archive.reader-settings.v1', JSON.stringify({ theme: 'manuscript' }));
@@ -92,9 +93,9 @@ await migratePage.evaluate(() => { location.hash = '#/read/zh-CN/101'; });
 await migratePage.waitForSelector('.reading-canvas', { timeout: 15000 });
 await migratePage.waitForTimeout(500);
 const migratedBg = await migratePage.locator('.reader').evaluate((el) => getComputedStyle(el).getPropertyValue('--rd-bg').trim());
-assert(migratedBg === '#1e1915', 'former default manuscript theme migrates to Old Screen once');
+assert(migratedBg === '#151412', 'former default manuscript theme migrates to Night Show once');
 const storedAfterMigration = await migratePage.evaluate(() => JSON.parse(localStorage.getItem('storm-archive.reader-settings.v1')).theme);
-assert(storedAfterMigration === 'cinema', 'migrated theme is persisted');
+assert(storedAfterMigration === 'nightshow', 'migrated theme is persisted');
 await migrateContext.close();
 
 // Explicit non-default themes must stay untouched.

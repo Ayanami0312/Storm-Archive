@@ -1,5 +1,25 @@
-import type { StoryBlock } from '../core/types';
+import type { Lang, StoryBlock } from '../core/types';
 import { Inline } from './Inline';
+
+/** Script cues the upstream text leaves in English, in simplified and traditional Chinese. */
+const CUES: Record<string, [string, string]> = {
+  COMBAT: ['此处有一场战斗', '此處有一場戰鬥'],
+  'COMBAT ONLY': ['这一幕只有战斗', '這一幕只有戰鬥'],
+  GAMEPLAY: ['此处是一段游玩', '此處是一段遊玩'],
+  'GAMEPLAY ONLY': ['这一幕只有游玩', '這一幕只有遊玩'],
+  'TALK AGAIN': ['再次交谈', '再次交談'],
+  'NEXT SCENE': ['下一场', '下一場'],
+  'SUMMONING TUTORIAL': ['召唤教学', '召喚教學'],
+  'AFTER SUMMONING': ['召唤之后', '召喚之後'],
+  INVESTIGATION: ['调查', '調查'],
+};
+
+const cueText = (text: string, lang?: Lang) =>
+  lang === 'zh-CN' || lang === 'zh-TW' ? CUES[text.trim()]?.[lang === 'zh-CN' ? 0 : 1] ?? text : text;
+
+function isMarker(block?: StoryBlock): boolean {
+  return block?.type === 'titlecard' || (block?.type === 'paragraph' && isStageLabel(block.text));
+}
 
 function isStageLabel(text: string): boolean {
   const value = text.trim();
@@ -13,22 +33,28 @@ function isStageLabel(text: string): boolean {
 interface StoryBlocksProps {
   blocks: StoryBlock[];
   highlight?: string;
-  /** Original position of the first block when rendering a slice. */
-  startIndex?: number;
+  /** Render just this block, still knowing its neighbours. */
+  only?: number;
+  lang?: Lang;
   /** Prefix used for React keys when several block lists coexist on one page. */
   keyPrefix?: string;
 }
 
-export function StoryBlocks({ blocks, highlight, keyPrefix = 'b', startIndex = 0 }: StoryBlocksProps) {
+export function StoryBlocks({ blocks, highlight, keyPrefix = 'b', only, lang }: StoryBlocksProps) {
   return (
     <>
-      {blocks.map((block, offset) => {
-        const index = startIndex + offset;
+      {blocks.map((block, index) => {
+        if (only !== undefined && index !== only) return null;
+        const previous = blocks[index - 1];
         const key = `${keyPrefix}-${index}`;
         switch (block.type) {
           case 'dialogue':
             return (
-              <p className="block block--dialogue" data-block={index} key={key}>
+              <p
+                className={`block block--dialogue${previous?.type === 'dialogue' && previous.speaker === block.speaker ? ' is-cont' : ''}`}
+                data-block={index}
+                key={key}
+              >
                 <span className="speaker">{block.speaker}</span>
                 <span className="dialogue-text">
                   <Inline text={block.text} highlight={highlight} />
@@ -42,7 +68,7 @@ export function StoryBlocks({ blocks, highlight, keyPrefix = 'b', startIndex = 0
                 data-block={index}
                 key={key}
               >
-                <Inline text={block.text} highlight={highlight} />
+                <Inline text={cueText(block.text, lang)} highlight={highlight} />
               </p>
             );
           case 'quote':
@@ -69,9 +95,13 @@ export function StoryBlocks({ blocks, highlight, keyPrefix = 'b', startIndex = 0
           case 'titlecard':
             if (!block.text) return null;
             return (
-              <div className="block block--titlecard" data-block={index} key={key}>
+              <div
+                className={`block ${CUES[block.text.trim()] ? 'block--stage' : 'block--titlecard'}`}
+                data-block={index}
+                key={key}
+              >
                 <strong className="titlecard__text">
-                  <Inline text={block.text} highlight={highlight} />
+                  <Inline text={cueText(block.text, lang)} highlight={highlight} />
                 </strong>
               </div>
             );
@@ -113,11 +143,12 @@ export function StoryBlocks({ blocks, highlight, keyPrefix = 'b', startIndex = 0
             );
           case 'rule':
             return (
-              <div className="block block--rule" data-block={index} key={key} role="separator">
-                <span className="rule__line" />
-                <span className="rule__diamond" aria-hidden="true" />
-                <span className="rule__line" />
-              </div>
+              <div
+                className={`block block--rule${isMarker(previous) || isMarker(blocks[index + 1]) ? ' is-spare' : ''}`}
+                data-block={index}
+                key={key}
+                role="separator"
+              />
             );
           default:
             return null;

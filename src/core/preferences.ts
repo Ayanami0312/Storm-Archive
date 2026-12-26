@@ -1,10 +1,10 @@
 import type { Lang, SourceConfig } from './types';
 import { DEFAULT_SOURCE, LANGS } from './types';
 
-export type ThemeId = 'manuscript' | 'archive' | 'storm' | 'nightflight' | 'cinema' | 'custom';
+export type ThemeId = 'nightshow' | 'matinee' | 'manuscript' | 'archive' | 'storm' | 'nightflight' | 'cinema' | 'custom';
 export type CjkFontId = 'notoSerif' | 'notoSans' | 'wenkai' | 'xiaowei' | 'systemSong' | 'systemKai';
 export type LatinFontId = 'cormorant' | 'bodoni' | 'typewriter' | 'mono' | 'system';
-export type DialogueStyle = 'inline' | 'script' | 'minimal';
+export type DialogueStyle = 'gutter' | 'inline' | 'script' | 'minimal';
 export type NarrationStyle = 'normal' | 'italic' | 'muted';
 export type ChoiceStyle = 'label' | 'minimal';
 export type ReadingMode = 'scroll' | 'paged';
@@ -77,21 +77,23 @@ export interface ReaderPreset {
 export const READER_SETTINGS_KEY = 'storm-archive.reader-settings.v1';
 export const READER_PRESETS_KEY = 'storm-archive.reader-presets.v1';
 export const APP_PREFS_KEY = 'storm-archive.app-prefs.v1';
+const TOC_OPEN_KEY = 'storm-archive.toc-open.v1';
 const OLD_SCREEN_THEME_MIGRATION_KEY = 'storm-archive.old-screen-theme.v1';
+const NIGHT_SHOW_MIGRATION_KEY = 'storm-archive.night-show-theme.v1';
 
 export const DEFAULT_READER_SETTINGS: ReaderSettings = {
-  theme: 'cinema',
+  theme: 'nightshow',
   customPaper: '#e9e0cd',
   customInk: '#241f18',
   customAccent: '#7b2d28',
   brightness: 100,
   contrast: 100,
-  paperTexture: 42,
+  paperTexture: 20,
   grain: 20,
-  vignette: 18,
+  vignette: 0,
   rainLines: false,
   rainLineIntensity: 30,
-  spineShadow: true,
+  spineShadow: false,
   cjkFont: 'notoSerif',
   latinFont: 'cormorant',
   fontWeight: 400,
@@ -103,9 +105,9 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   textAlign: 'left',
   measure: 760,
   pagePadding: 48,
-  dialogueStyle: 'inline',
-  narrationStyle: 'normal',
-  speakerColor: true,
+  dialogueStyle: 'gutter',
+  narrationStyle: 'muted',
+  speakerColor: false,
   choiceStyle: 'label',
   showChapterHeader: true,
   showEpisodeNumbers: true,
@@ -119,6 +121,17 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   rainAudio: false,
   rainVolume: 32,
   customCss: '',
+};
+
+/** Defaults that belonged to the former "Old Screen" look. */
+const OLD_SCREEN_DEFAULTS: Partial<ReaderSettings> = {
+  theme: 'cinema',
+  paperTexture: 42,
+  vignette: 18,
+  spineShadow: true,
+  dialogueStyle: 'inline',
+  narrationStyle: 'normal',
+  speakerColor: true,
 };
 
 export const DEFAULT_APP_PREFS: AppPrefs = {
@@ -147,6 +160,36 @@ export interface ReaderTheme {
 }
 
 export const READER_THEMES: ReaderTheme[] = [
+  {
+    id: 'nightshow',
+    label: '夜场',
+    en: 'Night Show',
+    note: '近黑、骨白与铁锈',
+    tokens: {
+      bg: '#151412',
+      ink: '#ded8ca',
+      soft: '#a39d8c',
+      accent: '#d9683c',
+      accent2: '#b9ae93',
+      rule: 'rgba(222, 216, 202, 0.16)',
+      selection: 'rgba(210, 89, 43, 0.3)',
+    },
+  },
+  {
+    id: 'matinee',
+    label: '日场',
+    en: 'Matinee',
+    note: '说明书纸、墨与铁锈',
+    tokens: {
+      bg: '#dcd6c8',
+      ink: '#26231e',
+      soft: '#625b4e',
+      accent: '#a83f18',
+      accent2: '#6d6455',
+      rule: 'rgba(38, 35, 30, 0.2)',
+      selection: 'rgba(168, 63, 24, 0.2)',
+    },
+  },
   {
     id: 'manuscript',
     label: '手稿',
@@ -354,10 +397,10 @@ export function normalizeReaderSettings(input: unknown): ReaderSettings {
   merged.rainVolume = clamp(merged.rainVolume, 0, 100, DEFAULT_READER_SETTINGS.rainVolume);
   merged.customCss = typeof merged.customCss === 'string' ? merged.customCss : '';
   merged.textAlign = merged.textAlign === 'justify' ? 'justify' : 'left';
-  if (!READER_THEMES.some((theme) => theme.id === merged.theme)) merged.theme = 'cinema';
+  if (!READER_THEMES.some((theme) => theme.id === merged.theme)) merged.theme = DEFAULT_READER_SETTINGS.theme;
   if (!CJK_FONTS.some((font) => font.id === merged.cjkFont)) merged.cjkFont = 'notoSerif';
   if (!LATIN_FONTS.some((font) => font.id === merged.latinFont)) merged.latinFont = 'cormorant';
-  if (!['inline', 'script', 'minimal'].includes(merged.dialogueStyle)) merged.dialogueStyle = 'inline';
+  if (!['gutter', 'inline', 'script', 'minimal'].includes(merged.dialogueStyle)) merged.dialogueStyle = 'gutter';
   if (!['normal', 'italic', 'muted'].includes(merged.narrationStyle)) merged.narrationStyle = 'normal';
   if (!['label', 'minimal'].includes(merged.choiceStyle)) merged.choiceStyle = 'label';
   if (!['scroll', 'paged'].includes(merged.readingMode)) merged.readingMode = 'scroll';
@@ -376,12 +419,25 @@ export function loadReaderSettings(): ReaderSettings {
   try {
     const raw = localStorage.getItem(READER_SETTINGS_KEY);
     if (!raw) return { ...DEFAULT_READER_SETTINGS };
-    const settings = normalizeReaderSettings(JSON.parse(raw));
+    let settings = normalizeReaderSettings(JSON.parse(raw));
     // The application-wide palette moved to the "Old Screen" paper theme. Keep
     // every explicit theme choice, but migrate the former default once.
     if (!localStorage.getItem(OLD_SCREEN_THEME_MIGRATION_KEY)) {
       localStorage.setItem(OLD_SCREEN_THEME_MIGRATION_KEY, '1');
-      if (settings.theme === 'manuscript') return { ...settings, theme: 'cinema' };
+      if (settings.theme === 'manuscript') settings = { ...settings, theme: 'cinema' };
+    }
+    // Same again for "Night Show": whoever still reads on Old Screen follows it,
+    // keeping every value they changed themselves.
+    if (!localStorage.getItem(NIGHT_SHOW_MIGRATION_KEY)) {
+      localStorage.setItem(NIGHT_SHOW_MIGRATION_KEY, '1');
+      if (settings.theme === 'cinema') {
+        const untouched = (Object.keys(OLD_SCREEN_DEFAULTS) as Array<keyof ReaderSettings>)
+          .filter((key) => settings[key] === OLD_SCREEN_DEFAULTS[key]);
+        settings = {
+          ...settings,
+          ...Object.fromEntries(untouched.map((key) => [key, DEFAULT_READER_SETTINGS[key]])),
+        };
+      }
     }
     return settings;
   } catch {
@@ -466,6 +522,30 @@ export function themeTokens(settings: ReaderSettings): ReaderTheme['tokens'] {
   };
 }
 
+/** Whether the desktop reader keeps its table of contents open. */
+export function loadTocOpen(): boolean {
+  try {
+    return localStorage.getItem(TOC_OPEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveTocOpen(open: boolean): void {
+  try {
+    localStorage.setItem(TOC_OPEN_KEY, open ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Whether the page is light, for the day/night switch in the reader. */
+export function isDayTheme(settings: ReaderSettings): boolean {
+  const paper = settings.theme === 'custom' ? settings.customPaper : themeTokens(settings).bg;
+  const [red, green, blue] = [1, 3, 5].map((start) => parseInt(paper.slice(start, start + 2), 16));
+  return red * 0.3 + green * 0.59 + blue * 0.11 > 128;
+}
+
 /** CSS custom properties consumed by the reader and settings preview. */
 export function readerCssVars(settings: ReaderSettings): Record<string, string> {
   const tokens = themeTokens(settings);
@@ -499,6 +579,7 @@ export function readerCssVars(settings: ReaderSettings): Record<string, string> 
 /** Data attributes shared by the reading surface and the live preview. */
 export function readerDataAttrs(settings: ReaderSettings): Record<string, string> {
   return {
+    'data-theme': settings.theme,
     'data-dialogue': settings.dialogueStyle,
     'data-narration': settings.narrationStyle,
     'data-choice': settings.choiceStyle,

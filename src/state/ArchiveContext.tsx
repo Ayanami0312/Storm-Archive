@@ -80,8 +80,8 @@ function packsToMap(packs: PackManifest[]): Partial<Record<Lang, PackManifest>> 
 
 export function ArchiveProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
-  const [bootLabel, setBootLabel] = useState('正在开启档案室');
-  const [bootDetail, setBootDetail] = useState('校准 1999 年的时间刻度');
+  const [bootLabel, setBootLabel] = useState('正在打开书架');
+  const [bootDetail, setBootDetail] = useState('');
   const [bootError, setBootError] = useState<string | null>(null);
   const [packs, setPacks] = useState<Partial<Record<Lang, PackManifest>>>({});
   const [prefs, setPrefs] = useState<AppPrefs>(() => loadAppPrefs());
@@ -134,8 +134,8 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
   const bootstrap = useCallback(async (signal: AbortSignal) => {
     setReady(false);
     setBootError(null);
-    setBootLabel('正在开启档案室');
-    setBootDetail('检查本地书架与内置快照');
+    setBootLabel('正在打开书架');
+    setBootDetail('');
     try {
       // The bundled index is optional for an existing shelf. A slow host must
       // not delay offline reading; only an empty database needs it to install.
@@ -152,8 +152,8 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
         const preferred = prefsRef.current.activeLang;
         const target = index?.seeds?.[preferred] ? preferred : index?.seeds?.['zh-CN'] ? 'zh-CN' : LANGS.find((lang) => index?.seeds?.[lang]);
         if (target) {
-          setBootLabel('正在解封内置剧情快照');
-          setBootDetail('将旧纸、对话与小径重新装订成册');
+          setBootLabel('正在载入内置快照');
+          setBootDetail('只有第一次打开需要等这一会儿');
           const manifest = await installSeedPack(target, {
             index,
             signal,

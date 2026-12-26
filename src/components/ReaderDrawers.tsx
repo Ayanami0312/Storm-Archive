@@ -13,14 +13,7 @@ import type {
 } from '../core/types';
 import { CloseButton } from './Modal';
 import { StoryBlocks } from './StoryBlocks';
-import {
-  IconArrowRight,
-  IconBookmark,
-  IconBookmarkFilled,
-  IconPlus,
-  IconTrash,
-  IconTrail,
-} from './Icons';
+import { IconPlus, IconTrash } from './Icons';
 
 interface BookmarksDrawerProps {
   bookmarks: BookmarkRecord[];
@@ -49,7 +42,6 @@ export function BookmarksDrawer({
       <aside className="side-drawer bookmarks-drawer" role="dialog" aria-modal="true" aria-label="本章书签">
         <header className="side-drawer__head">
           <div>
-            <span className="side-drawer__kicker">BOOKMARKS OF THIS FILE</span>
             <h2>本章书签</h2>
             <p className="side-drawer__sub">{chapterSubtitle}</p>
           </div>
@@ -57,19 +49,17 @@ export function BookmarksDrawer({
         </header>
         <div className="side-drawer__body">
           <button className="bookmark-add" onClick={onAdd} disabled={adding} type="button">
-            <span className="bookmark-add__icon"><IconBookmark size={18} /></span>
-            <span>
-              <strong>{adding ? '正在夹入……' : '在当前位置夹入书签'}</strong>
-              <small>书签会记住你正在读的那一幕、那一段。</small>
-            </span>
-            <IconPlus size={17} />
+            <IconPlus size={18} />
+            {adding ? '正在添加……' : '在这一句添加书签'}
           </button>
 
           {bookmarks.length === 0 ? (
             <div className="drawer-empty">
-              <IconBookmark size={30} />
-              <h3>这卷书里还没有书签</h3>
-              <p>读到舍不得跳过的句子时，就把它夹在这里。</p>
+              <h3>还没有书签。</h3>
+              <p>
+                <span className="for-keys">读到想留下的句子，按 <kbd>B</kbd>。</span>
+                <span className="for-touch">读到想留下的句子，点上面的按钮。</span>
+              </p>
             </div>
           ) : (
             <ul className="bookmark-list">
@@ -80,24 +70,22 @@ export function BookmarksDrawer({
                     onClick={() => onJump(bookmark)}
                     type="button"
                   >
-                    <span className="bookmark-item__index">{String(index + 1).padStart(2, '0')}</span>
+                    <span className="bookmark-item__index">{index + 1}</span>
                     <span className="bookmark-item__content">
                       <span className="bookmark-item__ep">
-                        <IconBookmarkFilled size={12} />
                         {bookmark.episodeTitle}
                       </span>
                       <span className="bookmark-item__excerpt">{bookmark.excerpt}</span>
                       <span className="bookmark-item__date" title={formatDateTime(bookmark.createdAt)}>
-                        {formatRelativeTime(bookmark.createdAt)} · 夹入
+                        {formatRelativeTime(bookmark.createdAt)}
                       </span>
                     </span>
-                    <IconArrowRight size={15} />
                   </button>
                   <button
                     className="bookmark-item__delete icon-btn"
                     onClick={() => onDelete(bookmark)}
                     aria-label="删除书签"
-                    title="删除这枚书签"
+                    title="删除书签"
                     type="button"
                   >
                     <IconTrash size={15} />
@@ -108,7 +96,7 @@ export function BookmarksDrawer({
           )}
         </div>
         <footer className="side-drawer__foot">
-          <span>{bookmarks.length} 枚书签</span>
+          <span>共 {bookmarks.length} 个</span>
           <button className="btn btn--small btn--primary" onClick={onClose} type="button">继续阅读</button>
         </footer>
       </aside>
@@ -164,10 +152,9 @@ export function TrailsDrawer({
       >
         <header className="side-drawer__head">
           <div>
-            <span className="side-drawer__kicker">TRAILS OF THIS FILE</span>
             <h2>本章小径</h2>
             <p className="side-drawer__sub">
-              {doc.trailCount} 条小径 · {languageLabel} · {doc.episodes.length} 幕正文
+              {doc.trailCount} 条小径，{languageLabel}
             </p>
           </div>
           <CloseButton onClick={onClose} label="关闭小径" />
@@ -175,9 +162,7 @@ export function TrailsDrawer({
         <div className="side-drawer__body trails-drawer__body">
           {episodesWithTrails.length === 0 ? (
             <div className="drawer-empty">
-              <IconTrail size={30} />
-              <h3>这卷档案没有附小径</h3>
-              <p>有些故事只在正文里。去下一卷看看吧。</p>
+              <h3>这一卷没有小径。</h3>
             </div>
           ) : (
             episodesWithTrails.map(({ episode, index }) => (
@@ -200,6 +185,7 @@ export function TrailsDrawer({
                   <TrailSheet
                     key={trail.id}
                     trail={trail}
+                    lang={lang}
                     episodeIndex={index}
                     trailIndex={trailIndex}
                     defaultOpen={episode.id === focusEpisodeId && trailIndex === 0}
@@ -211,7 +197,7 @@ export function TrailsDrawer({
           )}
         </div>
         <footer className="side-drawer__foot trails-drawer__foot">
-          <span>小径来自上游档案例的 Trail 收录</span>
+          <span>小径是正文之外的补充文本</span>
           <button className="btn btn--small btn--primary" onClick={onClose} type="button">回到正文</button>
         </footer>
       </aside>
@@ -221,12 +207,14 @@ export function TrailsDrawer({
 
 function TrailSheet({
   trail,
+  lang,
   episodeIndex,
   trailIndex,
   defaultOpen,
   highlight,
 }: {
   trail: TrailDoc;
+  lang: Lang;
   episodeIndex: number;
   trailIndex: number;
   defaultOpen: boolean;
@@ -235,9 +223,6 @@ function TrailSheet({
   return (
     <details className="trail-sheet" open={defaultOpen || undefined}>
       <summary className="trail-sheet__summary">
-        <span className="trail-sheet__mark" aria-hidden="true">
-          <IconTrail size={15} />
-        </span>
         <span className="trail-sheet__title">{trail.title}</span>
         <span className="trail-sheet__fold" aria-hidden="true" />
       </summary>
@@ -256,6 +241,7 @@ function TrailSheet({
           blocks={trail.blocks}
           highlight={highlight}
           keyPrefix={`trail-${episodeIndex}-${trailIndex}`}
+          lang={lang}
         />
       </div>
     </details>

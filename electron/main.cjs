@@ -58,7 +58,7 @@ function createWindow() {
     minWidth: 1040,
     minHeight: 700,
     show: false,
-    backgroundColor: '#1e1915',
+    backgroundColor: '#151412',
     title: `${APP_NAME} · STORM ARCHIVE`,
     autoHideMenuBar: true,
     icon: fs.existsSync(buildIcon) ? buildIcon : undefined,
@@ -74,7 +74,7 @@ function createWindow() {
 
   if (isWin) {
     windowOptions.titleBarStyle = 'hidden';
-    windowOptions.titleBarOverlay = { color: '#14100d', symbolColor: '#e0bf88', height: 38 };
+    windowOptions.titleBarOverlay = { color: '#151412', symbolColor: '#ded8ca', height: 38 };
   } else if (isMac) {
     windowOptions.titleBarStyle = 'hiddenInset';
     windowOptions.trafficLightPosition = { x: 16, y: 12 };

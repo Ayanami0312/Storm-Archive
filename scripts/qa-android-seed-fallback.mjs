@@ -67,7 +67,7 @@ await page.waitForSelector('.library-sheet', { timeout: 30000 });
 await page.waitForTimeout(1500);
 
 const result = {
-  title: await page.locator('.masthead__title span').innerText(),
+  title: await page.locator('.stage__title').innerText(),
   chapters: await page.locator('.chapter-card').count(),
   bootError: await page.locator('.boot-screen').count(),
   gzHits: requests.filter((item) => item.path.endsWith('.gz')),

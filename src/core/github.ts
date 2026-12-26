@@ -331,17 +331,17 @@ export function describeGithubError(error: unknown): string {
 export function progressLabel(phase: string): string {
   switch (phase) {
     case 'commit':
-      return '读取时间线';
+      return '读取上游提交';
     case 'tree':
-      return '校对卷宗目录';
+      return '核对目录';
     case 'readme':
       return '读取总目录';
     case 'download':
-      return '下载原始档案';
+      return '下载原文';
     case 'convert':
       return '重新排版';
     case 'save':
-      return '封存档案';
+      return '保存到本地';
     default:
       return '处理中';
   }

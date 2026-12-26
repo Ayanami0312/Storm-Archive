@@ -2,7 +2,7 @@
   "appId": "studio.stormarchive.reverse1999",
   "appName": "暴雨档案",
   "webDir": "dist",
-  "backgroundColor": "#1e1915",
+  "backgroundColor": "#151412",
   "server": {
     "androidScheme": "https"
   },

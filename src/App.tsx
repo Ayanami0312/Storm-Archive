@@ -6,6 +6,7 @@ import { Rail } from './components/Rail';
 import { Reader } from './components/Reader';
 import { ReadingLog } from './components/ReadingLog';
 import { SearchDialog } from './components/SearchDialog';
+import { StormLayer } from './components/Storm';
 import { SyncDialog } from './components/SyncDialog';
 import { ToastHost } from './components/ToastHost';
 import { WindowTitleBar } from './components/WindowTitleBar';
@@ -72,11 +73,7 @@ function AppInner() {
         ) : route.page === 'log' ? (
           <ReadingLog />
         ) : (
-          <Library
-            onOpenSearch={() => openDialog('search')}
-            onOpenSync={() => openDialog('sync')}
-            onOpenPrefs={() => openDialog('prefs')}
-          />
+          <Library onOpenSync={() => openDialog('sync')} onOpenPrefs={() => openDialog('prefs')} />
         )}
       </main>
 
@@ -99,6 +96,7 @@ export default function App() {
     <ToastProvider>
       <ArchiveProvider>
         <AppInner />
+        <StormLayer />
       </ArchiveProvider>
     </ToastProvider>
   );
