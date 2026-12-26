@@ -80,6 +80,7 @@ export const APP_PREFS_KEY = 'storm-archive.app-prefs.v1';
 const TOC_OPEN_KEY = 'storm-archive.toc-open.v1';
 const OLD_SCREEN_THEME_MIGRATION_KEY = 'storm-archive.old-screen-theme.v1';
 const NIGHT_SHOW_MIGRATION_KEY = 'storm-archive.night-show-theme.v1';
+const UNIFIED_BRANCH_MIGRATION_KEY = 'storm-archive.unified-branch.v1';
 
 export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   theme: 'nightshow',
@@ -482,6 +483,13 @@ export function loadAppPrefs(): AppPrefs {
     const parsed = JSON.parse(raw);
     if (!isObject(parsed)) return { ...DEFAULT_APP_PREFS, source: { ...DEFAULT_SOURCE } };
     const source = { ...DEFAULT_SOURCE, ...(isObject(parsed.source) ? parsed.source : {}) } as SourceConfig;
+    // Up to build 4 the default was "main". Follow the new default once; a source chosen by hand stays.
+    if (!localStorage.getItem(UNIFIED_BRANCH_MIGRATION_KEY)) {
+      localStorage.setItem(UNIFIED_BRANCH_MIGRATION_KEY, '1');
+      if (source.owner === DEFAULT_SOURCE.owner && source.repo === DEFAULT_SOURCE.repo && source.branch === 'main') {
+        source.branch = DEFAULT_SOURCE.branch;
+      }
+    }
     const activeLang = LANGS.includes(parsed.activeLang as Lang) ? (parsed.activeLang as Lang) : 'zh-CN';
     const compareLang = LANGS.includes(parsed.compareLang as Lang)
       ? (parsed.compareLang as Lang)

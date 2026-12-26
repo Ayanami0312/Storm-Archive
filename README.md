@@ -192,6 +192,8 @@ https://github.com/Ayanami0312/Reverse1999-Story-Compendium
    └─ ko/…
 ```
 
+默认读取该仓库的 `unified` 分支。`main` 与原作者的仓库保持一致；每次同步后，仓库里的自动流程（`.github/scripts/unify.mjs`）把人名、加粗、斜体统一成同一种 Markdown 写法，核对文字没有变化，再发布到 `unified`。遇到不认识的标签时流程会报错停止，应用继续使用上一次发布的内容。
+
 ### 检测更新
 
 1. `GET /repos/{owner}/{repo}/commits/{branch}` 获取最新提交；

@@ -51,7 +51,8 @@ export interface SourceConfig {
 export const DEFAULT_SOURCE: SourceConfig = {
   owner: 'Ayanami0312',
   repo: 'Reverse1999-Story-Compendium',
-  branch: 'main',
+  /** Our copy of upstream with one way of writing bold, italics and names; made by the repository's own workflow. */
+  branch: 'unified',
   apiBase: 'https://api.github.com',
   mirrorTemplate: '',
   token: '',
