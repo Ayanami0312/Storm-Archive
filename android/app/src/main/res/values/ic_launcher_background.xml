@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#1E1915</color>
+    <color name="storm_paper">#1E1915</color>
+    <color name="storm_paper_deep">#120E0B</color>
+    <color name="storm_accent">#CC7652</color>
+    <color name="colorPrimary">#1E1915</color>
+    <color name="colorPrimaryDark">#17130F</color>
+    <color name="colorAccent">#CC7652</color>
+</resources>

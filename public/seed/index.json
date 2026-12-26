@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "repo": "Ayanami0312/Reverse1999-Story-Compendium",
+  "commitSha": "e0a4c73952bcd4a6a5093b8bfb5d3c001a4b44d4",
+  "commitDate": "2026-12-15T15:08:11+08:00",
+  "generatedAt": "2026-12-15T10:14:57.095Z",
+  "seeds": {
+    "zh-CN": {
+      "file": "seed.zh-CN.json.gz",
+      "bytes": 5537325,
+      "rawBytes": 14147054,
+      "chapters": 147,
+      "episodes": 1636,
+      "trails": 671,
+      "label": "简体中文",
+      "commitSha": "e0a4c73952bcd4a6a5093b8bfb5d3c001a4b44d4",
+      "generatedAt": "2026-12-15T10:14:46.736Z"
+    },
+    "zh-TW": {
+      "file": "seed.zh-TW.json.gz",
+      "bytes": 5119897,
+      "rawBytes": 13053001,
+      "chapters": 136,
+      "episodes": 1505,
+      "trails": 620,
+      "label": "繁體中文",
+      "commitSha": "e0a4c73952bcd4a6a5093b8bfb5d3c001a4b44d4",
+      "generatedAt": "2026-12-15T10:14:48.476Z"
+    },
+    "en": {
+      "file": "seed.en.json.gz",
+      "bytes": 4819139,
+      "rawBytes": 13389367,
+      "chapters": 137,
+      "episodes": 1509,
+      "trails": 620,
+      "label": "English",
+      "commitSha": "e0a4c73952bcd4a6a5093b8bfb5d3c001a4b44d4",
+      "generatedAt": "2026-12-15T10:14:50.487Z"
+    },
+    "ja": {
+      "file": "seed.ja.json.gz",
+      "bytes": 5609298,
+      "rawBytes": 17535208,
+      "chapters": 136,
+      "episodes": 1505,
+      "trails": 620,
+      "label": "日本語",
+      "commitSha": "e0a4c73952bcd4a6a5093b8bfb5d3c001a4b44d4",
+      "generatedAt": "2026-12-15T10:14:52.551Z"
+    },
+    "ko": {
+      "file": "seed.ko.json.gz",
+      "bytes": 5457855,
+      "rawBytes": 16172623,
+      "chapters": 136,
+      "episodes": 1505,
+      "trails": 620,
+      "label": "한국어",
+      "commitSha": "e0a4c73952bcd4a6a5093b8bfb5d3c001a4b44d4",
+      "generatedAt": "2026-12-15T10:14:55.970Z"
+    }
+  }
+}

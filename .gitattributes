@@ -1,0 +1,5 @@
+# 源码统一使用 LF，避免 Windows 自动换行转换造成无意义的差异
+* text=auto eol=lf
+*.bat text eol=crlf
+*.gz binary
+*.jar binary

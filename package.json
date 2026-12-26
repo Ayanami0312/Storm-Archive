@@ -1,0 +1,121 @@
+{
+  "name": "storm-archive",
+  "private": true,
+  "version": "1.0.0",
+  "description": "暴雨档案 — 《重返未来：1999》剧情查阅器",
+  "author": "Storm Archive",
+  "license": "MIT",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build && node scripts/prune-dist.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "typecheck": "tsc --noEmit",
+    "seed": "tsx scripts/build-seed.ts",
+    "icons": "node scripts/build-icons.mjs",
+    "verify:pipeline": "tsx scripts/verify-pipeline.ts",
+    "electron:dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron electron/main.cjs\"",
+    "electron:start": "electron electron/main.cjs",
+    "android:assets": "node scripts/build-android-assets.mjs",
+    "android:sync": "npm run build && cap sync android",
+    "android:apk": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-android.ps1",
+    "dist:win": "npm run build && electron-builder --win zip",
+    "dist:win:installer": "npm run build && electron-builder --win portable nsis",
+    "dist:dir": "npm run build && electron-builder --dir"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
+    "@fontsource-variable/cormorant-garamond": "^5.3.1",
+    "@fontsource-variable/noto-sans-sc": "^5.3.2",
+    "@fontsource-variable/noto-serif-sc": "^5.3.2",
+    "@fontsource/bodoni-moda": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/lxgw-wenkai": "^5.3.1",
+    "@fontsource/special-elite": "^5.3.1",
+    "@fontsource/zcool-xiaowei": "^5.3.1",
+    "fflate": "^0.8.4",
+    "idb": "^8.0.4",
+    "jszip": "^3.10.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "cross-env": "^10.1.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.3",
+    "wait-on": "^9.5.1"
+  },
+  "build": {
+    "appId": "studio.stormarchive.reverse1999",
+    "productName": "暴雨档案",
+    "copyright": "非官方同人剧情查阅器 · 剧情文本版权归其各自权利人所有",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "electronDist": "node_modules/electron/dist",
+    "npmRebuild": false,
+    "extraFiles": [
+      {
+        "from": "docs/PORTABLE-README.txt",
+        "to": "使用说明.txt"
+      }
+    ],
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "暴雨档案-${version}-Windows-${arch}-便携版.${ext}"
+    },
+    "portable": {
+      "artifactName": "暴雨档案-${version}-Windows便携版.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "暴雨档案",
+      "artifactName": "暴雨档案-${version}-Windows安装包.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "build/icon.png",
+      "category": "Utility"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.books"
+    }
+  }
+}
