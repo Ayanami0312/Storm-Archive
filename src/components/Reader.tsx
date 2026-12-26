@@ -258,7 +258,7 @@ function ChapterHeader({
   latin: string | null;
   compareLang?: Lang | null;
 }) {
-  const line = eraOf(meta)?.line || meta.synopsis || doc.synopsis.join('\n');
+  const line = stripInlineMarkup(eraOf(meta)?.line || meta.synopsis || doc.synopsis.join('\n'));
   return (
     <header className="chapter-head">
       <h1 className="chapter-head__title">{meta.title}</h1>

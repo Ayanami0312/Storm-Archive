@@ -131,6 +131,27 @@ export function cleanInlineText(text: string): string {
     .trim();
 }
 
+/**
+ * Upstream writes bold and italics as Markdown in some files and as HTML tags in others.
+ * Bring the plain cases to Markdown; tags around other markup stay and are drawn as tags.
+ */
+export function htmlToMarkdown(text: string): string {
+  if (!/<\/(?:strong|b|em|i)>/.test(text)) return text;
+  // Innermost first, then once more for italics inside bold and bold inside italics.
+  // A few files nest a tag inside itself; only the outermost one means anything.
+  const depth = { bold: 0, italic: 0 };
+  let out = text.replace(/<(\/?)(strong|b|em|i)>/g, (tag, close: string, name: string) => {
+    const kind = name === 'strong' || name === 'b' ? 'bold' : 'italic';
+    return (close ? --depth[kind] : depth[kind]++) > 0 ? '' : tag;
+  });
+  for (let pass = 0; pass < 2; pass++) {
+    out = out
+      .replace(/<(strong|b)>((?:\\.|[^<*\\\n]|\*(?!\*)(?:\\.|[^<*\\\n])+\*)+)<\/\1>/g, '**$2**')
+      .replace(/<(em|i)>((?:\\.|[^<*\\\n]|\*\*(?:\\.|[^<*\\\n])+\*\*)+)<\/\1>/g, '*$2*');
+  }
+  return out;
+}
+
 /** Remove nested/non-nested <details> blocks from the upstream reader files. */
 function removeDetails(text: string): string {
   let out = text;
@@ -379,7 +400,7 @@ export function convertUpstreamMarkdown(
     /<!--\s*reading-navigation:start\s*-->[\s\S]*?<!--\s*reading-navigation:end\s*-->/gi,
     '',
   );
-  text = stripHtmlComments(text);
+  text = htmlToMarkdown(stripHtmlComments(text));
   text = removeTocBlocks(text);
 
   const { headerLines, bodyLines } = splitHeaderAndBody(text);
@@ -667,7 +688,7 @@ export function parseBlocks(lines: string[]): StoryBlock[] {
     if (dialogue) {
       blocks.push({
         type: 'dialogue',
-        speaker: dialogue.speaker.replace(/[:：]\s*$/, '').trim(),
+        speaker: stripInlineMarkup(dialogue.speaker.replace(/[:：]\s*$/, '')),
         text: cleanInlineText(dialogue.text),
       });
       i++;
@@ -702,7 +723,7 @@ interface InteriorEpisode {
 }
 
 export function parseCleanMarkdown(markdown: string): ParsedChapter {
-  const text = stripFrontmatter(markdown);
+  const text = htmlToMarkdown(stripFrontmatter(markdown));
   const lines = text.split('\n');
   const intro: string[] = [];
   const episodes: InteriorEpisode[] = [];
@@ -790,14 +811,23 @@ export function parseCleanMarkdown(markdown: string): ParsedChapter {
 /* Plain text, statistics, search                                      */
 /* ------------------------------------------------------------------ */
 
+/**
+ * One piece of inline markup, in the order the groups are read:
+ * tag, its content · ruby base, reading · bold · italic · code · escaped character · entity.
+ */
+export const INLINE_MARKUP =
+  /<(strong|b|em|i|u|del|sup)>([\s\S]*?)<\/\1>|<ruby>([\s\S]*?)<rt>([\s\S]*?)<\/rt><\/ruby>|\*\*((?:\\.|[^*\\]|\*(?!\*)(?:\\.|[^*\\])+\*)+)\*\*|\*((?:\\.|[^*\\\n]|\*\*(?:\\.|[^*\\\n])+\*\*)+)\*|`([^`]+)`|<br\s*\/?>|\\([!-/:-@[-`{-~])|&(lt|gt|amp);/g;
+
+export const ENTITIES: Record<string, string> = { lt: '<', gt: '>', amp: '&' };
+
 export function stripInlineMarkup(text: string): string {
-  return text
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/\*\*(.+?)\*\*/g, '$1')
-    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1$2')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/\\([*_`\\])/g, '$1')
-    .trim();
+  const strip = (value: string): string =>
+    value.replace(INLINE_MARKUP, (_all, _tag, tagged, base, _reading, bold, italic, code, escaped, entity) => {
+      const inner = tagged ?? base ?? bold ?? italic;
+      if (inner !== undefined) return strip(inner);
+      return code ?? escaped ?? (entity ? ENTITIES[entity] : '\n');
+    });
+  return strip(text).trim();
 }
 
 export function blocksToPlainText(blocks: StoryBlock[]): string {

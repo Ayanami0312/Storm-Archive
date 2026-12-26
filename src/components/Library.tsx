@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { chapterKey } from '../core/converter';
+import { chapterKey, stripInlineMarkup } from '../core/converter';
 import { eraColor, eraOf, latinTitle } from '../core/eras';
 import { formatCompactNumber, formatDate, formatShortSha, readingMinutes } from '../core/format';
 import type { CategoryId, ChapterMeta, Lang, PackManifest, ProgressRecord } from '../core/types';
@@ -298,7 +298,7 @@ export function Library({ onOpenSync, onOpenPrefs }: LibraryProps) {
   const stagedEra = staged && eraOf(staged);
   const ghost = staged ? stagedEra?.year ?? GHOST_WORDS[staged.category] : '';
   const latin = staged && latinTitle(staged, packs.en);
-  const line = staged && (stagedEra?.line ?? staged.synopsis);
+  const line = staged && stripInlineMarkup(stagedEra?.line ?? staged.synopsis);
   const started = isStarted(stagedProgress);
 
   return (

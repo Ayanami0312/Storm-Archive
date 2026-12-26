@@ -9,11 +9,12 @@ import {
   buildCleanChapter,
   chapterKey,
   countReadableChars,
+  htmlToMarkdown,
   makeSearchRecord,
   parseCleanMarkdown,
   parsedChapterToPlainText,
 } from './converter';
-import { getChapter, getPack, putPackBundle } from './db';
+import { getChapter, getChaptersForLang, getPack, putPackBundle } from './db';
 import {
   commitWebUrl,
   fetchLatestCommit,
@@ -643,6 +644,36 @@ export async function pullLanguagePack(
     converted,
     reused,
   };
+}
+
+/**
+ * Up to build 4, bold and italics written as HTML tags were stored as they came. The reader
+ * copes with that text; the search index and character counts have to be rebuilt once.
+ */
+export async function repairTaggedText(lang: Lang): Promise<PackManifest | null> {
+  const before = await getPack(lang);
+  if (!before) return null;
+  const chapters: StoredChapter[] = [];
+  const records: SearchRecord[] = [];
+  for (const stored of await getChaptersForLang(lang)) {
+    const markdown = htmlToMarkdown(stored.markdown);
+    if (markdown === stored.markdown) continue;
+    const parsed = parseCleanMarkdown(markdown);
+    const meta: ChapterMeta = {
+      ...stored.meta,
+      synopsis: htmlToMarkdown(stored.meta.synopsis),
+      charCount: countReadableChars(parsedChapterToPlainText(parsed)),
+    };
+    chapters.push({ ...stored, meta, markdown });
+    records.push(makeSearchRecord(meta, markdown, parsed));
+  }
+  if (!chapters.length) return null;
+  const pack = await getPack(lang);
+  if (pack?.fetchedAt !== before.fetchedAt) return null; // updated meanwhile, and so already clean
+  const fixed = new Map(chapters.map((chapter) => [chapter.chapterId, chapter.meta]));
+  const manifest = { ...pack, chapters: pack.chapters.map((chapter) => fixed.get(chapter.id) ?? chapter) };
+  await putPackBundle(manifest, chapters, records);
+  return manifest;
 }
 
 /* ------------------------------------------------------------------ */

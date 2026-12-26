@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { stripInlineMarkup } from '../core/converter';
 import { eraOf } from '../core/eras';
 import type { CategoryId, Lang, PackManifest } from '../core/types';
 import { CATEGORY_IDS, CATEGORY_INFO, LANGUAGE_INFO } from '../core/types';
@@ -129,7 +130,7 @@ export function ChapterJumpDialog({
                 {group.chapters.map((chapter) => {
                   const current = chapter.id === currentChapterId;
                   const era = eraOf(chapter);
-                  const line = (era?.line ?? chapter.synopsis).replace(/\s+/g, ' ').trim();
+                  const line = stripInlineMarkup(era?.line ?? chapter.synopsis).replace(/\s+/g, ' ').trim();
                   return (
                     <li key={chapter.id}>
                       <button

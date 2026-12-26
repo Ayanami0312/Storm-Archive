@@ -13,7 +13,7 @@ import {
   getAllProgress,
   progressKey,
 } from '../core/db';
-import { checkLanguageUpdate } from '../core/packs';
+import { checkLanguageUpdate, repairTaggedText } from '../core/packs';
 import { installSeedPack, fetchSeedIndex } from '../core/packs';
 import {
   DEFAULT_READER_SETTINGS,
@@ -36,6 +36,8 @@ import type {
   SeedIndex,
 } from '../core/types';
 import { LANGS } from '../core/types';
+
+const TAGS_REPAIRED_KEY = 'storm-archive.tags-repaired.v1';
 
 interface ArchiveContextValue {
   ready: boolean;
@@ -183,6 +185,17 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
     void bootstrap(controller.signal);
     return () => controller.abort();
   }, [bootNonce, bootstrap]);
+
+  useEffect(() => {
+    if (!ready || localStorage.getItem(TAGS_REPAIRED_KEY)) return;
+    void (async () => {
+      for (const lang of LANGS) {
+        const manifest = await repairTaggedText(lang);
+        if (manifest) setPacks((current) => ({ ...current, [lang]: manifest }));
+      }
+      localStorage.setItem(TAGS_REPAIRED_KEY, '1');
+    })().catch(() => { /* reading works without it; the next start tries again */ });
+  }, [ready]);
 
   const setActiveLang = useCallback((lang: Lang) => {
     setPrefs((current) => {
