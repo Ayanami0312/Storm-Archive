@@ -8,15 +8,9 @@ out/
 # 发布包只留在本机；每版的发布说明与校验值进仓库
 /release/**
 !/release/*/
-!/release/README.md
 !/release/*/RELEASE_NOTES.md
 !/release/*/SHA256SUMS.txt
 
-# 旧的发布目录
-release-artifacts/
-release-reader/
-release-zip/
-release-build/
 
 # Android 本机文件与签名密钥（绝不能提交）
 android/.gradle/
