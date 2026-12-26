@@ -2,7 +2,7 @@
   "name": "storm-archive",
   "private": true,
   "version": "1.0.0",
-  "buildNumber": 3,
+  "buildNumber": 4,
   "description": "暴雨档案 — 《重返未来：1999》剧情查阅器",
   "author": "Storm Archive",
   "license": "MIT",

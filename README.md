@@ -45,7 +45,7 @@
 
 ### Windows（推荐，免安装便携版）
 
-1. 解压 `release/v1.0.0-build3/` 中的 `暴雨档案-1.0.0-build3-Windows-x64-便携版.zip` 到任意文件夹。
+1. 解压 `release/v1.0.0-build4/` 中的 `暴雨档案-1.0.0-build4-Windows-x64-便携版.zip` 到任意文件夹。
 2. 双击 `暴雨档案.exe`。
 3. 首次启动会载入内置快照；此后点击顶部的 **同步** 即可检查更新。
 
@@ -56,11 +56,11 @@
 
 ### Android（APK，Android 7.0+）
 
-1. 取 `release/v1.0.0-build3/` 中的 `暴雨档案-1.0.0-build3-Android.apk`。
+1. 取 `release/v1.0.0-build4/` 中的 `暴雨档案-1.0.0-build4-Android.apk`。
 2. 在 Android 7.0（API 24）及以上设备上安装；首次安装时按系统提示允许当前文件管理器或浏览器「安装未知应用」。
 3. 首次启动会载入内置快照，之后可离线阅读。
 
-- 应用 ID：`studio.stormarchive.reverse1999`；版本 `1.0.0`（versionCode 3）；minSdk 24 / targetSdk 36。
+- 应用 ID：`studio.stormarchive.reverse1999`；版本 `1.0.0`（versionCode 4）；minSdk 24 / targetSdk 36。
 - APK 已使用发布密钥签名，`apksigner` 校验通过 **APK Signature Scheme v2 + v3**。
 - 签名证书 SHA-256 指纹：`46:35:90:A7:5E:89:6D:E0:D2:2A:2B:6E:65:36:34:3A:AA:76:01:F9:D1:FB:5D:7E:0D:D2:F3:69:BB:3E:D3:85`。
 - 数据保存在应用私有存储中，卸载应用会连同书架、进度与设置一并清除。
@@ -68,7 +68,7 @@
 
 ### 任意 PC / 浏览器 / PWA
 
-`dist/` 是完整的静态站点（相对路径构建，可放在任意子目录）；也可以直接解压 `release/v1.0.0-build3/` 中的 `暴雨档案-1.0.0-build3-Web静态版.zip`。把整个目录部署到任意静态服务器即可，例如：
+`dist/` 是完整的静态站点（相对路径构建，可放在任意子目录）；也可以直接解压 `release/v1.0.0-build4/` 中的 `暴雨档案-1.0.0-build4-Web静态版.zip`。把整个目录部署到任意静态服务器即可，例如：
 
 ```bash
 # 任选一种方式托管
@@ -356,6 +356,7 @@ node scripts/qa-android-seed-fallback.mjs  # Android 风格资源目录（.gz �
 
 | 目录 | 日期 | 对应源码 |
 | --- | --- | --- |
+| `release/v1.0.0-build4/` | 2026-12-26 | 标签 `v1.0.0-build4` |
 | `release/v1.0.0-build3/` | 2026-12-26 | 标签 `v1.0.0-build3` |
 | `release/v1.0.0-build2/` | 2026-12-17 | 标签 `v1.0.0-build2` |
 | `release/v1.0.0-build1/` | 2026-12-16 | 没有留存 |
@@ -364,7 +365,7 @@ node scripts/qa-android-seed-fallback.mjs  # Android 风格资源目录（.gz �
 发布新版本：
 
 1. 修改 `package.json` 的 `buildNumber` 与 `android/app/build.gradle` 的 `versionCode`；需要提高版本号时运行 `npm version <版本号> --no-git-tag-version`，其余要同步的位置由 `npm run release:check` 逐一指出；
-2. 在 `CHANGELOG.md` 增加一节，标题形如 `## 1.1.0 构建 4 — 2027-01-10`；
+2. 在 `CHANGELOG.md` 增加一节，标题形如 `## 1.1.0 构建 5 — 2027-01-10`；
 3. 提交全部改动；
 4. 运行 `npm run release`。版本号不一致、有未提交的改动、版本已发布过，或三个包不是同一次构建，都会中止；
 5. 提交新生成的发布说明与校验值。
@@ -458,7 +459,7 @@ storm-archive/
 
 ### Android 构建与签名验证
 
-- Capacitor 8.7.1 工程，`studio.stormarchive.reverse1999`，versionName 1.0.0（构建 1 为 versionCode 1，构建 2 为 versionCode 2，构建 3 为 versionCode 3），minSdk 24 / targetSdk 36；
+- Capacitor 8.7.1 工程，`studio.stormarchive.reverse1999`，versionName 1.0.0（构建 1 为 versionCode 1，构建 2 为 versionCode 2，构建 3 为 versionCode 3，构建 4 为 versionCode 4），minSdk 24 / targetSdk 36；
 - Gradle 8.14.3 + AGP 8.13.0 + JDK 21 执行 `assembleRelease` 成功；
 - `apksigner verify --verbose --print-certs`：`Verifies`，v2 / v3 签名均通过，单签名者，RSA 4096，证书 SHA-256 指纹如「直接使用」章节；
 - `zipalign -c -P 16 -v 4`：`Verification successful`；
