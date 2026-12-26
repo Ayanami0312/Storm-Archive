@@ -2,6 +2,7 @@
   "name": "storm-archive",
   "private": true,
   "version": "1.0.0",
+  "buildNumber": 2,
   "description": "暴雨档案 — 《重返未来：1999》剧情查阅器",
   "author": "Storm Archive",
   "license": "MIT",
@@ -22,7 +23,10 @@
     "android:apk": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-android.ps1",
     "dist:win": "npm run build && electron-builder --win zip",
     "dist:win:installer": "npm run build && electron-builder --win portable nsis",
-    "dist:dir": "npm run build && electron-builder --dir"
+    "dist:dir": "npm run build && electron-builder --dir",
+    "release:check": "node scripts/release.mjs check",
+    "release:collect": "node scripts/release.mjs collect",
+    "release": "npm run release:check && npm run dist:win && npm run android:apk && npm run release:collect"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",
@@ -63,7 +67,7 @@
     "productName": "暴雨档案",
     "copyright": "非官方同人剧情查阅器 · 剧情文本版权归其各自权利人所有",
     "directories": {
-      "output": "release",
+      "output": "out/electron",
       "buildResources": "build"
     },
     "electronDist": "node_modules/electron/dist",

@@ -45,7 +45,7 @@
 
 ### Windows（推荐，免安装便携版）
 
-1. 解压 `暴雨档案-1.0.0-Windows-x64-便携版.zip` 到任意文件夹。
+1. 解压 `release/v1.0.0-build2/` 中的 `暴雨档案-1.0.0-build2-Windows-x64-便携版.zip` 到任意文件夹。
 2. 双击 `暴雨档案.exe`。
 3. 首次启动会载入内置快照；此后点击左侧 **同步** 即可检查更新。
 
@@ -56,11 +56,11 @@
 
 ### Android（APK，Android 7.0+）
 
-1. 下载 `暴雨档案-1.0.0-Android.apk`。
+1. 取 `release/v1.0.0-build2/` 中的 `暴雨档案-1.0.0-build2-Android.apk`。
 2. 在 Android 7.0（API 24）及以上设备上安装；首次安装时按系统提示允许当前文件管理器或浏览器「安装未知应用」。
 3. 首次启动会载入内置快照，之后可离线阅读。
 
-- 应用 ID：`studio.stormarchive.reverse1999`；版本 `1.0.0`（versionCode 1）；minSdk 24 / targetSdk 36。
+- 应用 ID：`studio.stormarchive.reverse1999`；版本 `1.0.0`（versionCode 2）；minSdk 24 / targetSdk 36。
 - APK 已使用发布密钥签名，`apksigner` 校验通过 **APK Signature Scheme v2 + v3**。
 - 签名证书 SHA-256 指纹：`46:35:90:A7:5E:89:6D:E0:D2:2A:2B:6E:65:36:34:3A:AA:76:01:F9:D1:FB:5D:7E:0D:D2:F3:69:BB:3E:D3:85`。
 - 数据保存在应用私有存储中，卸载应用会连同书架、进度与设置一并清除。
@@ -68,7 +68,7 @@
 
 ### 任意 PC / 浏览器 / PWA
 
-`dist/` 是完整的静态站点（相对路径构建，可放在任意子目录）；也可以直接解压 `暴雨档案-1.0.0-Web静态版.zip`。把整个目录部署到任意静态服务器即可，例如：
+`dist/` 是完整的静态站点（相对路径构建，可放在任意子目录）；也可以直接解压 `release/v1.0.0-build2/` 中的 `暴雨档案-1.0.0-build2-Web静态版.zip`。把整个目录部署到任意静态服务器即可，例如：
 
 ```bash
 # 任选一种方式托管
@@ -313,12 +313,14 @@ npm run seed             # 重新生成五语种内置快照（需要本地上�
 npm run icons            # 重新生成 PWA 图标与 Windows .ico
 npm run build            # 类型检查 + Vite 生产构建 + 清理旧 .woff 回退
 npm run preview          # 本地预览 dist（127.0.0.1:4173）
-npm run dist:win         # 构建 Windows x64 便携 ZIP（推荐）
+npm run dist:win         # 构建 Windows x64 便携 ZIP（推荐，输出到 out/electron）
 npm run dist:win:installer  # 尝试构建 portable EXE + NSIS 安装包（可选）
-npm run dist:dir         # 仅生成未打包目录（release/win-unpacked）
+npm run dist:dir         # 仅生成未打包目录（out/electron/win-unpacked）
 npm run android:assets   # 重新生成 Android 图标与启动页
 npm run android:sync     # 构建 Web 并同步到 Android 工程
-npm run android:apk      # 构建、签名、校验并输出 Android APK
+npm run android:apk      # 构建、签名、校验并输出 Android APK（out/android）
+npm run release:check    # 发布前检查版本号、更新日志与 Git 状态
+npm run release          # 检查 → 打三个包 → 归档到 release/ 并打标签
 node scripts/docs-shots.mjs       # 重新生成 README 截图（含双语对照与跨卷跳转）
 node scripts/qa-improvements.mjs  # 双语对照 / 跨卷跳转 / 语言面板 / 编号显示回归
 node scripts/qa-theme-extra.mjs   # 旧银幕配色、次级页面、主题迁移与编号回归
@@ -341,6 +343,29 @@ node scripts/qa-android-seed-fallback.mjs  # Android 风格资源目录（.gz �
 - 构建 Windows 安装包时，某些环境中的 32 位 `makensis.exe` 可能因大文件内存映射失败；此时优先使用 `dist:win` 生成的便携 ZIP，或在普通 Windows 10/11 桌面环境执行 `npm run dist:win:installer`。
 - 在没有图形桌面的 CI 或受限环境中直接运行 Electron，可能遇到与系统用户数据目录相关的启动失败；本机测试时使用 `--user-data-dir` 指向可写目录即可。普通桌面用户无需关心。
 - 安装依赖时如需使用 Electron 镜像，可设置 `ELECTRON_MIRROR`（例如 `https://npmmirror.com/mirrors/electron/`）。
+
+### 版本与发布
+
+每次发布由「版本号 + 构建号」确定，对应 `package.json` 的 `version` 与 `buildNumber`：
+
+- **构建号**每次发包加 1，同时也是 Android 的 `versionCode`，不能重复或回退；
+- **版本号**在功能有变化时提高。
+
+发布包归档在 `release/v<版本号>-build<构建号>/`，包含三个安装包、`RELEASE_NOTES.md` 与 `SHA256SUMS.txt`。安装包只留在本机，发布说明与校验值由 Git 记录；各版改动见 [CHANGELOG.md](CHANGELOG.md)。
+
+| 目录 | 日期 | 对应源码 |
+| --- | --- | --- |
+| `release/v1.0.0-build2/` | 2026-12-17 | 标签 `v1.0.0-build2` |
+| `release/v1.0.0-build1/` | 2026-12-16 | 没有留存 |
+| `release/v1.0.0-preview/` | 2026-12-15 | 没有留存（只剩程序主体，不能直接运行） |
+
+发布新版本：
+
+1. 修改 `package.json` 的 `buildNumber` 与 `android/app/build.gradle` 的 `versionCode`；需要提高版本号时运行 `npm version <版本号> --no-git-tag-version`，其余要同步的位置由 `npm run release:check` 逐一指出；
+2. 在 `CHANGELOG.md` 增加一节，标题形如 `## 1.1.0 构建 3 — 2027-01-10`；
+3. 提交全部改动；
+4. 运行 `npm run release`。版本号不一致、有未提交的改动、版本已发布过，或三个包不是同一次构建，都会中止；
+5. 提交新生成的发布说明与校验值。
 
 ### 项目结构
 
@@ -372,10 +397,11 @@ storm-archive/
 ├─ docs/                    # 便携版说明与 README 截图
 ├─ build/                   # icon.ico / icon.png
 ├─ screenshots/             # 开发 QA 截图（不参与打包）
-├─ release-artifacts/       # 已构建的 Windows 便携 ZIP、Web 静态包与 Android APK
+├─ release/                 # 按版本归档的安装包、发布说明与校验值
+├─ out/                     # 打包中间产物，可随时删除
 ├─ dist/                    # Vite 构建输出
 ├─ package.json / tsconfig.json / vite.config.ts / index.html
-└─ README.md / LICENSE
+└─ README.md / CHANGELOG.md / LICENSE
 ```
 
 ### 技术栈
@@ -430,7 +456,7 @@ storm-archive/
 
 ### Android 构建与签名验证
 
-- Capacitor 8.7.1 工程，`studio.stormarchive.reverse1999`，versionCode 1 / versionName 1.0.0，minSdk 24 / targetSdk 36；
+- Capacitor 8.7.1 工程，`studio.stormarchive.reverse1999`，versionName 1.0.0（构建 1 为 versionCode 1，构建 2 为 versionCode 2），minSdk 24 / targetSdk 36；
 - Gradle 8.14.3 + AGP 8.13.0 + JDK 21 执行 `assembleRelease` 成功；
 - `apksigner verify --verbose --print-certs`：`Verifies`，v2 / v3 签名均通过，单签名者，RSA 4096，证书 SHA-256 指纹如「直接使用」章节；
 - `zipalign -c -P 16 -v 4`：`Verification successful`；

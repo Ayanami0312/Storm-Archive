@@ -90,7 +90,7 @@ if (-not $Debug) {
     if ($LASTEXITCODE -ne 0) { throw 'APK alignment verification failed.' }
 
     $package = Get-Content (Join-Path $root 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    $outputDir = Join-Path $root 'release-artifacts'
+    $outputDir = Join-Path $root 'out\android'
     New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
     $output = Join-Path $outputDir ("{0}-{1}-Android.apk" -f $productName, $package.version)
     Copy-Item -LiteralPath $apk -Destination $output -Force
