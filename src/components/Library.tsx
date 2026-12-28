@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, startTransition, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { chapterKey, stripInlineMarkup } from '../core/converter';
 import { eraColor, eraOf, latinTitle } from '../core/eras';
 import { formatCompactNumber, formatDate, formatShortSha, readingMinutes } from '../core/format';
@@ -172,12 +172,14 @@ function readingState(progress: ProgressRecord | undefined, isNew: boolean): str
 
 const ChapterCard = memo(function ChapterCard({
   chapter,
+  isDrawn,
   progress,
   isNew,
   isStaged,
   onPick,
 }: {
   chapter: ChapterMeta;
+  isDrawn: boolean;
   progress?: ProgressRecord;
   isNew: boolean;
   isStaged: boolean;
@@ -193,7 +195,9 @@ const ChapterCard = memo(function ChapterCard({
         aria-current={isStaged ? 'true' : undefined}
         type="button"
       >
-        <ArchivePlate volume={chapter} />
+        <span className="chapter-card__plate">
+          {isDrawn && <ArchivePlate volume={chapter} />}
+        </span>
         <span className="chapter-card__title">{chapter.title}</span>
         <span className="chapter-card__note">
           {year ? <i>{year}</i> : <span>{chapter.declaredEpisodes} 幕</span>}
@@ -203,6 +207,22 @@ const ChapterCard = memo(function ChapterCard({
     </article>
   );
 });
+
+const POSTER_BATCH = 6;
+
+/** How many posters may be drawn: at first those on the opening screen, then a few more at a time. */
+function useDrawnPosters(total: number): number {
+  const [drawn, setDrawn] = useState(() => {
+    const perRow = Math.ceil(window.innerWidth / 190);
+    return perRow * Math.max(1, Math.ceil((window.innerHeight - 700) / 330));
+  });
+  useEffect(() => {
+    if (drawn >= total) return;
+    const timer = window.setTimeout(() => startTransition(() => setDrawn(drawn + POSTER_BATCH)), 30);
+    return () => window.clearTimeout(timer);
+  }, [drawn, total]);
+  return drawn;
+}
 
 function EmptyLibrary({
   onOpenSync,
@@ -258,6 +278,7 @@ export function Library({ onOpenSync, onOpenPrefs }: LibraryProps) {
   );
   const sorted = useMemo(() => sortChapters(categoryList, sort), [categoryList, sort]);
   const newIds = useMemo(() => new Set(pack?.lastAdded ?? []), [pack]);
+  const drawn = useDrawnPosters(Math.min(visibleCount, sorted.length));
 
   const staged =
     categoryList.find((chapter) => chapter.id === stagedId) ??
@@ -377,10 +398,11 @@ export function Library({ onOpenSync, onOpenPrefs }: LibraryProps) {
           <p className="catalog__empty">这一类还没有收录剧情。</p>
         ) : (
           <div className="chapter-grid" lang={localeFor(activeLang)}>
-            {visible.map((chapter) => (
+            {visible.map((chapter, index) => (
               <ChapterCard
                 key={`${activeLang}:${chapter.id}`}
                 chapter={chapter}
+                isDrawn={index < drawn}
                 progress={progressMap[chapterKey(activeLang, chapter.id)]}
                 isNew={newIds.has(chapter.id)}
                 isStaged={chapter.id === staged?.id}

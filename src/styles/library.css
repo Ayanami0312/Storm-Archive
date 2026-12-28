@@ -260,6 +260,12 @@
 .chapter-card__hit:hover {
   transform: translateY(-6px);
 }
+/* Posters below the fold are drawn once they come near the screen. */
+.chapter-card__plate {
+  display: block;
+  aspect-ratio: 300 / 440;
+  content-visibility: auto;
+}
 .chapter-card__title {
   display: block;
   margin-top: 12px;

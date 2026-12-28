@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { searchLanguage, type SearchHit } from '../core/db';
+import { openSearch, type SearchSession } from '../core/background';
 import { eraOf } from '../core/eras';
 import { formatCompactNumber } from '../core/format';
+import type { SearchHit } from '../core/search';
 import type { CategoryId, Lang } from '../core/types';
 import { CATEGORY_IDS, CATEGORY_INFO, LANGS, LANGUAGE_INFO } from '../core/types';
 import { useArchive } from '../state/ArchiveContext';
@@ -58,12 +59,21 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
   const [selected, setSelected] = useState(0);
   const [langOpen, setLangOpen] = useState(false);
   const timerRef = useRef<number | null>(null);
+  const sessionRef = useRef<SearchSession | null>(null);
   const langRef = useRef<HTMLDivElement>(null);
   const selectedRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (packs[activeLang]) setScopeLang(activeLang);
   }, [activeLang, packs]);
+
+  useEffect(() => {
+    const session = openSearch(scopeLang);
+    sessionRef.current = session;
+    return () => session.close();
+    // One session per dialog; it follows the language of each query by itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const close = (event: MouseEvent) => {
@@ -89,7 +99,7 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
     setError(null);
     timerRef.current = window.setTimeout(async () => {
       try {
-        const results = await searchLanguage(scopeLang, trimmed);
+        const results = (await sessionRef.current?.find(scopeLang, trimmed)) ?? [];
         if (cancelled) return;
         setHits(results);
         setSelected(0);

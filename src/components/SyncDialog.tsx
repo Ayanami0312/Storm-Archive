@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import {
   getChaptersForLang,
 } from '../core/db';
+import { installSeed } from '../core/background';
 import { chapterKey } from '../core/converter';
 import { eraOf } from '../core/eras';
 import {
@@ -17,7 +18,6 @@ import {
 import {
   checkLanguageUpdate,
   importLocalSource,
-  installSeedPack,
   pullLanguagePack,
   type RawLocalFile,
 } from '../core/packs';
@@ -221,7 +221,7 @@ export function SyncDialog({ onClose, initialLang, onOpenPrefs }: SyncDialogProp
     setSuccessInfo(null);
     setProgress({ phase: 'download', current: 0, total: 1, label: '载入内置快照' });
     try {
-      const manifest = await installSeedPack(selectedLang, {
+      const manifest = await installSeed(selectedLang, {
         force: false,
         index: seedIndex,
         signal: controller.signal,

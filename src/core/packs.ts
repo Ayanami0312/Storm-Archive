@@ -49,8 +49,8 @@ export interface RawLocalFile {
   text: string;
 }
 
-function assetUrl(path: string): string {
-  const base = typeof document !== 'undefined' ? document.baseURI : 'http://localhost/';
+/** A worker has no page of its own to start from, so it is given `base`. */
+function assetUrl(path: string, base = typeof document !== 'undefined' ? document.baseURI : 'http://localhost/'): string {
   return new URL(path, base).toString();
 }
 
@@ -73,7 +73,7 @@ export async function fetchSeedIndex(options: { signal?: AbortSignal } = {}): Pr
 export async function fetchSeedFile(
   lang: Lang,
   index?: SeedIndex | null,
-  options: { signal?: AbortSignal } = {},
+  options: { signal?: AbortSignal; base?: string } = {},
 ): Promise<SeedFile | null> {
   const seedIndex = index ?? (await fetchSeedIndex(options));
   const entry = seedIndex?.seeds?.[lang];
@@ -83,7 +83,7 @@ export async function fetchSeedFile(
   let lastError: unknown = null;
   for (const file of candidates) {
     try {
-      const response = await fetch(assetUrl(`seed/${file}`), { signal: options.signal });
+      const response = await fetch(assetUrl(`seed/${file}`, options.base), { signal: options.signal });
       if (!response.ok) {
         lastError = new Error(`内置剧情包读取失败（${response.status}）`);
         continue;
@@ -137,6 +137,7 @@ export async function installSeedPack(
     force?: boolean;
     index?: SeedIndex | null;
     signal?: AbortSignal;
+    base?: string;
     onProgress?: (progress: PullProgress) => void;
   } = {},
 ): Promise<PackManifest | null> {
@@ -147,7 +148,7 @@ export async function installSeedPack(
   const index = options.index ?? (await fetchSeedIndex({ signal: options.signal }));
   if (!index?.seeds?.[lang]) return null;
   options.onProgress?.({ phase: 'download', current: 0, total: 1, label: '读取内置快照' });
-  const seed = await fetchSeedFile(lang, index, { signal: options.signal });
+  const seed = await fetchSeedFile(lang, index, { signal: options.signal, base: options.base });
   if (!seed) return null;
   const { chapters, searchRecords } = seedToBundle(seed);
   const manifest: PackManifest = {

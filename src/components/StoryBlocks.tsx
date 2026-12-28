@@ -43,8 +43,8 @@ interface StoryBlocksProps {
 export function StoryBlocks({ blocks, highlight, keyPrefix = 'b', only, lang }: StoryBlocksProps) {
   return (
     <>
-      {blocks.map((block, index) => {
-        if (only !== undefined && index !== only) return null;
+      {(only === undefined ? blocks : blocks.slice(only, only + 1)).map((block, offset) => {
+        const index = offset + (only ?? 0);
         const previous = blocks[index - 1];
         const key = `${keyPrefix}-${index}`;
         switch (block.type) {

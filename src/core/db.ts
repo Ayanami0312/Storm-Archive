@@ -105,20 +105,17 @@ export async function putPackBundle(
 ): Promise<void> {
   const db = await getDb();
   const tx = db.transaction(['packs', 'chapters', 'search'], 'readwrite');
-  await tx.objectStore('packs').put(manifest);
   const chapterStore = tx.objectStore('chapters');
   const searchStore = tx.objectStore('search');
-  for (const chapter of chapters) {
-    await chapterStore.put(chapter);
-    const record = searchRecords.find((item) => item.key === chapter.key);
-    if (record) await searchStore.put(record);
-  }
-  for (const chapterId of removedChapterIds) {
-    const key = chapterKey(manifest.language, chapterId);
-    await chapterStore.delete(key);
-    await searchStore.delete(key);
-  }
-  await tx.done;
+  const keys = new Set(chapters.map((chapter) => chapter.key));
+  const removed = removedChapterIds.map((chapterId) => chapterKey(manifest.language, chapterId));
+  await Promise.all([
+    tx.objectStore('packs').put(manifest),
+    ...chapters.map((chapter) => chapterStore.put(chapter)),
+    ...searchRecords.filter((record) => keys.has(record.key)).map((record) => searchStore.put(record)),
+    ...removed.flatMap((key) => [chapterStore.delete(key), searchStore.delete(key)]),
+    tx.done,
+  ]);
 }
 
 export async function deletePackData(lang: Lang): Promise<void> {
@@ -246,99 +243,6 @@ export async function addBookmark(
 export async function deleteBookmark(id: string): Promise<void> {
   const db = await getDb();
   await db.delete('bookmarks', id);
-}
-
-export interface SearchHit {
-  record: SearchRecord;
-  episodeId: string | null;
-  episodeTitle: string | null;
-  snippet: string;
-  score: number;
-  matchField: 'title' | 'episode' | 'content';
-}
-
-function compactWhitespace(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
-}
-
-function makeSnippet(source: string, tokens: string[], rawQuery: string): string {
-  const lower = source.toLowerCase();
-  let matchIndex = lower.indexOf(rawQuery);
-  if (matchIndex === -1) {
-    for (const token of tokens) {
-      matchIndex = lower.indexOf(token);
-      if (matchIndex !== -1) break;
-    }
-  }
-  if (matchIndex === -1) return compactWhitespace(source).slice(0, 150);
-  const start = Math.max(0, matchIndex - 50);
-  const end = Math.min(source.length, matchIndex + rawQuery.length + 100);
-  return `${start > 0 ? '…' : ''}${compactWhitespace(source.slice(start, end))}${end < source.length ? '…' : ''}`;
-}
-
-/**
- * Search a language pack across chapter titles, episode titles and body text.
- * Search records live in IndexedDB, so no network request is needed.
- */
-export async function searchLanguage(lang: Lang, query: string): Promise<SearchHit[]> {
-  const rawQuery = query.trim().toLowerCase();
-  if (!rawQuery) return [];
-  const tokens = rawQuery.split(/\s+/).filter(Boolean);
-  const db = await getDb();
-  const records = await db.getAllFromIndex('search', 'by-lang', lang);
-  const hits: SearchHit[] = [];
-
-  for (const record of records) {
-    const titleLower = record.title.toLowerCase();
-    const synopsisLower = record.synopsis.toLowerCase();
-    const textLower = record.text.toLowerCase();
-    const titleMatch = tokens.every((token) => titleLower.includes(token));
-    const contentMatch = tokens.every((token) => textLower.includes(token));
-    const synopsisMatch = tokens.every((token) => synopsisLower.includes(token));
-    if (!titleMatch && !contentMatch && !synopsisMatch) continue;
-
-    let episodeId: string | null = null;
-    let episodeTitle: string | null = null;
-    let matchField: SearchHit['matchField'] = 'content';
-    let score = contentMatch ? 12 : synopsisMatch ? 25 : 0;
-
-    if (titleMatch) {
-      score += 100;
-      matchField = 'title';
-    }
-    for (const episode of record.episodes) {
-      const episodeTitleLower = episode.title.toLowerCase();
-      const episodeTextLower = episode.text.toLowerCase();
-      if (tokens.every((token) => episodeTitleLower.includes(token))) {
-        if (!episodeId || score < 80) {
-          episodeId = episode.id;
-          episodeTitle = episode.title;
-          matchField = titleMatch ? 'title' : 'episode';
-          score = Math.max(score, titleMatch ? score : 55);
-        }
-        break;
-      }
-      if (!episodeId && tokens.every((token) => episodeTextLower.includes(token))) {
-        episodeId = episode.id;
-        episodeTitle = episode.title;
-        if (!titleMatch) score = Math.max(score, 20);
-      }
-    }
-
-    const snippetSource = episodeId
-      ? record.episodes.find((episode) => episode.id === episodeId)?.text ?? record.synopsis
-      : record.synopsis || record.text;
-    hits.push({
-      record,
-      episodeId,
-      episodeTitle,
-      snippet: makeSnippet(snippetSource, tokens, rawQuery),
-      score,
-      matchField,
-    });
-  }
-
-  return hits.sort((a, b) => b.score - a.score || a.record.title.localeCompare(b.record.title, 'zh-CN'));
 }
 
 export async function clearReaderData(): Promise<void> {

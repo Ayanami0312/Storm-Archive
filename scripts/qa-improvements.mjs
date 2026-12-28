@@ -25,7 +25,11 @@ async function bilingualLabels(target) {
 }
 
 async function checkPairs(target) {
-  const layout = await target.locator('.bilingual-pair:has(> :nth-child(2))').first().evaluate((pair) => {
+  // Only text near the screen is laid out, so bring the pair there before measuring it.
+  const first = target.locator('.bilingual-pair:has(> :nth-child(2))').first();
+  await first.scrollIntoViewIfNeeded();
+  await target.waitForTimeout(100);
+  const layout = await first.evaluate((pair) => {
     const [a, b] = Array.from(pair.children, (node) => node.getBoundingClientRect());
     return b.top >= a.bottom && Math.abs(a.left - b.left) < 1 &&
       pair.nextElementSibling.getBoundingClientRect().top - b.bottom > b.top - a.bottom;

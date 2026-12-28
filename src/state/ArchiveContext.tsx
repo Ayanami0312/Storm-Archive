@@ -14,7 +14,8 @@ import {
   progressKey,
 } from '../core/db';
 import { checkLanguageUpdate, repairTaggedText } from '../core/packs';
-import { installSeedPack, fetchSeedIndex } from '../core/packs';
+import { installSeed } from '../core/background';
+import { fetchSeedIndex } from '../core/packs';
 import {
   DEFAULT_READER_SETTINGS,
   loadAppPrefs,
@@ -156,7 +157,7 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
         if (target) {
           setBootLabel('正在载入内置快照');
           setBootDetail('只有第一次打开需要等这一会儿');
-          const manifest = await installSeedPack(target, {
+          const manifest = await installSeed(target, {
             index,
             signal,
             force: true,

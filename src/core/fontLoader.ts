@@ -1,4 +1,4 @@
-import type { CjkFontId } from './preferences';
+import { fontStack, type CjkFontId, type ReaderSettings } from './preferences';
 
 const optionalFontLoaders: Partial<Record<CjkFontId, () => Promise<unknown>>> = {
   wenkai: () => import('@fontsource/lxgw-wenkai/500.css'),
@@ -28,4 +28,10 @@ export function ensureReaderFont(font: CjkFontId): void {
       });
     pending.set(font, promise);
   }
+}
+
+/** The bundled fonts come in about a hundred parts each; load those that hold the characters of `text`. */
+export function loadGlyphs(settings: ReaderSettings, text: string): void {
+  const characters = [...new Set(text)].join('');
+  void document.fonts?.load(`${settings.fontWeight} 1em ${fontStack(settings)}`, characters).catch(() => undefined);
 }

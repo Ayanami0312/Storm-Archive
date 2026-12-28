@@ -36,6 +36,8 @@ protocol.registerSchemesAsPrivileged([
       supportFetchAPI: true,
       corsEnabled: true,
       stream: true,
+      // Compiled scripts are kept between starts, as they are for https pages.
+      codeCache: true,
     },
   },
 ]);

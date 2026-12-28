@@ -85,6 +85,10 @@
       "!node_modules/**/*"
     ],
     "asar": true,
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
     "win": {
       "target": [
         {

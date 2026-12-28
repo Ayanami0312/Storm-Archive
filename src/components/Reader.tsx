@@ -1,5 +1,6 @@
 import {
   memo,
+  startTransition,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -8,6 +9,7 @@ import {
   useState,
   type CSSProperties,
 } from 'react';
+import { flushSync } from 'react-dom';
 import {
   addBookmark,
   deleteBookmark,
@@ -20,7 +22,7 @@ import {
 } from '../core/db';
 import { chapterKey, parseCleanMarkdown, stripInlineMarkup } from '../core/converter';
 import { alignBlocks, sharedMarker } from '../core/align';
-import { ensureReaderFont } from '../core/fontLoader';
+import { ensureReaderFont, loadGlyphs } from '../core/fontLoader';
 import {
   categoryClass,
   clamp,
@@ -85,6 +87,7 @@ import { ReaderSettingsDrawer, type SettingsTab } from './ReaderSettings';
 import { storm } from './Storm';
 import { StoryBlocks } from './StoryBlocks';
 import { Ticket } from './Ticket';
+import { useReadingSizes, withRealSizes, type ReadingPlace } from './useReadingSizes';
 import { useRainAudio } from './useRainAudio';
 
 type ReadRoute = Extract<Route, { page: 'read' }>;
@@ -195,7 +198,7 @@ function scrollToBlockInSection(section: HTMLElement | null, blockIndex: number 
   const target =
     blocks.find((block) => Number(block.dataset.block) === blockIndex) ?? blocks[blockIndex] ?? null;
   if (!target) return;
-  target.scrollIntoView({ block: 'center', inline: 'nearest' });
+  withRealSizes(target, () => target.scrollIntoView({ block: 'center', inline: 'nearest' }));
   flashElement(target);
 }
 
@@ -326,6 +329,7 @@ const EpisodeView = memo(function EpisodeView({
   highlight,
   pageKey,
   paged,
+  pending,
   onOpenTrails,
 }: {
   episode: EpisodeDoc;
@@ -336,6 +340,8 @@ const EpisodeView = memo(function EpisodeView({
   highlight?: string;
   pageKey?: string;
   paged?: boolean;
+  /** Only the heading for now; the text follows once the chapter is on screen. */
+  pending?: boolean;
   onOpenTrails: (episodeId: string) => void;
 }) {
   return (
@@ -367,13 +373,13 @@ const EpisodeView = memo(function EpisodeView({
       </header>
       <div className="episode__body">
         <div className="episode__body-main">
-          {episode.blocks.length > 0 ? (
+          {pending ? null : episode.blocks.length > 0 ? (
             <StoryBlocks blocks={episode.blocks} highlight={highlight} keyPrefix={`ep-${episode.id}`} lang={lang} />
           ) : (
             <p className="block block--empty">这一幕没有收录正文。</p>
           )}
         </div>
-        {trailDisplay === 'inline' &&
+        {trailDisplay === 'inline' && !pending &&
           episode.trails.map((trail, trailIndex) => (
             <InlineTrail
               key={trail.id}
@@ -396,7 +402,11 @@ function PairedBlocks({ a, b, lang, compareLang, highlight }: {
   highlight?: string;
 }) {
   return alignBlocks(a, b).map(([i, j]) => (
-    <div className="bilingual-pair" data-block={i ?? undefined} key={`${i}-${j}`}>
+    <div
+      className={`bilingual-pair${(i === null ? b[j!] : a[i]).type === 'rule' ? ' bilingual-pair--rule' : ''}`}
+      data-block={i ?? undefined}
+      key={`${i}-${j}`}
+    >
       {i !== null && (
         <div lang={lang} data-bilingual-side="primary">
           <StoryBlocks blocks={a} only={i} highlight={highlight} lang={lang} />
@@ -420,6 +430,7 @@ const BilingualEpisodeView = memo(function BilingualEpisodeView({
   highlight,
   pageKey,
   paged,
+  pending,
   lang,
   compareLang,
 }: {
@@ -431,10 +442,11 @@ const BilingualEpisodeView = memo(function BilingualEpisodeView({
   highlight?: string;
   pageKey?: string;
   paged?: boolean;
+  pending?: boolean;
   lang: Lang;
   compareLang: Lang;
 }) {
-  const showTrails = trailDisplay !== 'hidden';
+  const showTrails = trailDisplay !== 'hidden' && !pending;
   return (
     <section
       className={`episode episode--bilingual ${paged ? 'episode--page' : ''}`}
@@ -458,7 +470,9 @@ const BilingualEpisodeView = memo(function BilingualEpisodeView({
         </div>
       </header>
       <div className="episode__body-main bilingual-pairs">
-        <PairedBlocks a={primary.blocks} b={secondary.blocks} lang={lang} compareLang={compareLang} highlight={highlight} />
+        {!pending && (
+          <PairedBlocks a={primary.blocks} b={secondary.blocks} lang={lang} compareLang={compareLang} highlight={highlight} />
+        )}
       </div>
       {showTrails && primary.trails.map((trail) => (
         <InlineTrail key={trail.id} trail={trail} lang={lang} highlight={highlight}
@@ -538,6 +552,8 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
   const [focusMode, setFocusMode] = useState(false);
   const [autoScroll, setAutoScroll] = useState(false);
   const [restored, setRestored] = useState(false);
+  /** Whether every episode has its text, or only those around the opening position. */
+  const [complete, setComplete] = useState(false);
   const [pageIndex, setPageIndex] = useState(0);
   const [activeEpisodeId, setActiveEpisodeId] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -554,6 +570,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
   const tocPercentRef = useRef<HTMLElement>(null);
   const tocListRef = useRef<HTMLElement>(null);
   const activeBlockElRef = useRef<HTMLElement | null>(null);
+  const placeRef = useRef<ReadingPlace>({ row: null, top: 0 });
   const activeEpisodeIdRef = useRef('');
   const activeBlockRef = useRef(0);
   const percentRef = useRef(0);
@@ -570,6 +587,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
   const pendingPageBlockRef = useRef<number | null>(null);
   const saveTimerRef = useRef<number | null>(null);
   const rafRef = useRef<number>(0);
+  const settleTimerRef = useRef<number | null>(null);
   const saveNowRef = useRef<(() => void) | null>(null);
   const schedulePersistRef = useRef<(() => void) | null>(null);
   const autoScrollRef = useRef(false);
@@ -647,6 +665,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
     initializedRef.current = false;
     saveEnabledRef.current = false;
     setRestored(false);
+    setComplete(false);
     setLoadError(null);
     setDoc(null);
     setStoredMarkdown(null);
@@ -797,8 +816,10 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
           setCompareReason('structure-mismatch');
           return;
         }
-        setCompareDoc(parsed);
-        setCompareStatus('ready');
+        startTransition(() => {
+          setCompareDoc(parsed);
+          setCompareStatus('ready');
+        });
       } catch {
         if (cancelled) return;
         setCompareStatus('unavailable');
@@ -832,7 +853,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
   useLayoutEffect(() => {
     sectionsRef.current = scrollRef.current?.querySelectorAll<HTMLElement>('[data-episode-section]') ?? null;
     blocksRef.current = new WeakMap();
-  }, [doc, compareDoc, compareActive, settings.readingMode, pageIndex]);
+  }, [doc, compareDoc, compareActive, complete, settings.readingMode, pageIndex]);
 
   const processScrollNow = useCallback(() => {
     rafRef.current = 0;
@@ -866,6 +887,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
     }
     const blockEl = blocks[indexAt(blocks, top + container.clientHeight * 0.4)] ?? null;
     activeBlockRef.current = Number(blockEl?.dataset.block ?? 0);
+    placeRef.current = { row: blockEl, top: blockEl ? blockEl.getBoundingClientRect().top - top : 0 };
 
     const percent = paged
       ? clamp((episodeIndex + scrollFraction) / episodes.length, 0, 1)
@@ -889,6 +911,9 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
   }, []);
 
   const onScroll = useCallback(() => {
+    // After a long jump the text on screen only gets its true height with the next frame: look again.
+    if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = window.setTimeout(processScrollNow, 120);
     if (rafRef.current) return;
     rafRef.current = window.requestAnimationFrame(processScrollNow);
   }, [processScrollNow]);
@@ -971,6 +996,8 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
         return;
       }
 
+      // A jump may land on an episode whose text is still to come.
+      flushSync(() => setComplete(true));
       activeEpisodeIdRef.current = episodeId;
       if (currentSettings.followToc) setActiveEpisodeId(episodeId);
       activeBlockRef.current = blockIndex ?? 0;
@@ -1005,6 +1032,35 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
     },
     [goToEpisode],
   );
+
+  /* ------------------------------------------------------------ */
+  /* Heights of the text away from the screen                      */
+  /* ------------------------------------------------------------ */
+
+  useReadingSizes(
+    scrollRef,
+    doc && storedMarkdown
+      ? (episodeId) => {
+          const index = doc.episodes.findIndex((episode) => episode.id === episodeId);
+          if (index < 0) return null;
+          const other = compareActive ? compareDoc?.episodes[index] : undefined;
+          const shown = other ? [doc.episodes[index], other] : [doc.episodes[index]];
+          const trails = other ? settings.trails !== 'hidden' : settings.trails === 'inline';
+          return {
+            rows: shown.map((episode) => episode.blocks),
+            extra: trails ? shown.flatMap((episode) => episode.trails.map((trail) => trail.blocks)) : [],
+          };
+        }
+      : null,
+    () => activeEpisodeIdRef.current,
+    placeRef,
+    [doc, storedMarkdown, compareActive, compareDoc, settings, pageIndex],
+  );
+
+  // Text further down asks for its characters only when it is laid out; fetch them now instead.
+  useEffect(() => {
+    if (storedMarkdown && complete) loadGlyphs(settings, storedMarkdown);
+  }, [complete, settings, storedMarkdown]);
 
   /* ------------------------------------------------------------ */
   /* Initial restore (runs before paint)                           */
@@ -1048,6 +1104,14 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
     processScrollNow();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc, storedMarkdown, processScrollNow]);
+
+  // The rest of the text follows in the background, without holding up the first page.
+  useEffect(() => {
+    if (restored) startTransition(() => setComplete(true));
+  }, [restored]);
+  useLayoutEffect(() => {
+    if (complete) processScrollNow();
+  }, [complete, processScrollNow]);
 
   // When comparison finishes loading (or is toggled) the page grows taller.
   // Re-anchor to the episode/block the reader was already looking at.
@@ -1158,6 +1222,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
         window.clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
       }
+      if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
       if (rafRef.current) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = 0;
@@ -1216,6 +1281,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
     settings.paragraphReveal,
     compareActive,
     compareDoc,
+    complete,
     doc,
     pageIndex,
     settings.readingMode,
@@ -1728,6 +1794,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
                 )}
                 {visibleEpisodes.map((episode, position) => {
                   const index = paged ? currentPage : position;
+                  const pending = !paged && !complete && Math.abs(index - (initTargetRef.current?.episodeIndex ?? 0)) > 1;
                   const secondaryEpisode =
                     compareActive && compareDoc && compareLang
                       ? compareDoc.episodes[index] ?? null
@@ -1744,6 +1811,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
                         highlight={highlight}
                         pageKey={paged ? `${currentPage}` : undefined}
                         paged={paged}
+                        pending={pending}
                         lang={lang}
                         compareLang={compareLang}
                       />
@@ -1760,6 +1828,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
                       highlight={highlight}
                       pageKey={paged ? `${currentPage}` : undefined}
                       paged={paged}
+                      pending={pending}
                       onOpenTrails={openTrails}
                     />
                   );

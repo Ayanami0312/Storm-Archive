@@ -100,12 +100,14 @@ function Year({
 
 /* The one rule every poster shares: below `from`, the rain has pulled it down.
    Neighbouring strips overlap a little, and the near-1 opacity flattens the drawing
-   before it is clipped; without either, hairlines show along the cuts. */
+   before it is clipped; without either, hairlines show along the cuts.
+   Every strip repeats the whole drawing, so keep its shapes few: put those of one colour into
+   one path, or, where many overlap, pass a function that draws only what lies between two x. */
 
 function Washed({
   children, from, left = 0, right = W, strips = 20, pull = 54, seed = 1,
 }: {
-  children: ReactNode;
+  children: ReactNode | ((from: number, to: number) => ReactNode);
   from: number;
   left?: number;
   right?: number;
@@ -115,10 +117,14 @@ function Washed({
 }) {
   const id = `w${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const width = (right - left) / strips;
+  const drawing = (start: number, end: number) =>
+    typeof children === 'function'
+      ? <g opacity={0.999}>{children(start, end)}</g>
+      : <use href={`#${id}`} opacity={0.999} />;
   return (
     <>
       <defs>
-        <g id={id}>{children}</g>
+        {typeof children !== 'function' && <g id={id}>{children}</g>}
         <clipPath id={`${id}-t`}><rect width={W} height={from + 0.8} /></clipPath>
         {Array.from({ length: strips }, (_, index) => (
           <clipPath id={`${id}-${index}`} key={index}>
@@ -126,12 +132,14 @@ function Washed({
           </clipPath>
         ))}
       </defs>
-      <g clipPath={`url(#${id}-t)`}><use href={`#${id}`} opacity={0.999} /></g>
+      <g clipPath={`url(#${id}-t)`}>{drawing(0, W)}</g>
       {Array.from({ length: strips }, (_, index) => {
         const noise = Math.abs(Math.sin((index + 1) * 12.9898 * seed) * 43758.5453) % 1;
         return (
           <g transform={`translate(0 ${Math.round(noise * noise * pull)})`} key={index}>
-            <g clipPath={`url(#${id}-${index})`}><use href={`#${id}`} opacity={0.999} /></g>
+            <g clipPath={`url(#${id}-${index})`}>
+              {drawing(left + index * width, left + (index + 1) * width + 0.8)}
+            </g>
           </g>
         );
       })}
@@ -156,6 +164,33 @@ interface Sheet {
 const INK = '#1b1a17';
 const RUST = '#d2592b';
 
+const SKYLINE = [262, 236, 250, 196, 206, 150, 112, 64];
+
+/** The lit windows of the 1929 skyline; here and there one in the second column is red. */
+function skylineWindows(red: boolean): string {
+  const pane = (x: number, y: number) => `M${x} ${y}h3.4v9h-3.4z`;
+  return SKYLINE.flatMap((height, index) =>
+    Array.from({ length: Math.max(0, Math.floor(height / 22) - 1) }, (_, row) => {
+      if ((row * 7 + index * 3) % 4 === 0) return '';
+      const x = 22 + index * 32;
+      const y = 430 - height + row * 20;
+      const isRed = (row + index) % 5 === 0;
+      return (red ? '' : pane(x + 11, y)) + (red === isRed ? pane(x + 18, y) : '');
+    }),
+  ).join('');
+}
+
+/** The Secession grid: small and large squares, a few of them pale. */
+function gridSquares(pale: boolean): string {
+  return Array.from({ length: 81 }, (_, cell) => {
+    const row = Math.floor(cell / 9);
+    const column = cell % 9;
+    if ((row * 5 + column * 3 + row * column) % 4 === 0 || ((row * column) % 7 === 3) !== pale) return '';
+    const side = (row + column) % 3 ? 9 : 18;
+    return `M${34 + column * 26} ${98 + row * 26}h${side}v${side}h-${side}z`;
+  }).join('');
+}
+
 const MAINLINE: Record<string, Sheet> = {
   // 此即明日 — a Mod target, as on the pirate radio ship's flag.
   '301': {
@@ -179,23 +214,13 @@ const MAINLINE: Record<string, Sheet> = {
       <>
         <circle cx="222" cy="156" r="42" fill={RUST} />
         <Washed from={318} left={22} right={278} strips={32} pull={58} seed={2.1}>
-          {[262, 236, 250, 196, 206, 150, 112, 64].map((height, index) => {
+          {SKYLINE.map((height, index) => {
             const x = 22 + index * 32;
             const top = 400 - height;
-            return (
-              <g key={x}>
-                <path d={`M${x} 400V${top + 18}h5V${top + 8}h5V${top}h12v8h5v10h5V400z`} fill="#1c1d18" />
-                {Array.from({ length: Math.max(0, Math.floor(height / 22) - 1) }, (_, row) =>
-                  (row * 7 + index * 3) % 4 ? (
-                    <g key={row}>
-                      <rect x={x + 11} y={top + 30 + row * 20} width="3.4" height="9" fill="#c9c6a4" />
-                      <rect x={x + 18} y={top + 30 + row * 20} width="3.4" height="9" fill={(row + index) % 5 ? '#c9c6a4' : RUST} />
-                    </g>
-                  ) : null,
-                )}
-              </g>
-            );
+            return <path key={x} d={`M${x} 400V${top + 18}h5V${top + 8}h5V${top}h12v8h5v10h5V400z`} fill="#1c1d18" />;
           })}
+          <path fill="#c9c6a4" d={skylineWindows(false)} />
+          <path fill={RUST} d={skylineWindows(true)} />
         </Washed>
         <Year text={year} x={24} y={62} size={44} fill="#1c1d18" />
         <Title text={title} x={25} y={90} width={250} size={19} fill="#1c1d18" />
@@ -251,16 +276,14 @@ const MAINLINE: Record<string, Sheet> = {
       <>
         <Washed from={238} left={38} right={262} strips={20} pull={70} seed={3.1}>
           <circle cx="150" cy="190" r="112" fill="#cf9f35" />
-          {Array.from({ length: 8 }, (_, index) => {
-            const y = 88 + index * 25;
-            const bend = index % 2 ? 14 : -6;
-            return (
-              <path
-                key={index} fill="#11100e"
-                d={`M30 ${y}Q${92 + bend} ${y + 4} 132 ${y + 21}Q${88 + bend} ${y + 17} 30 ${y + 13}z M270 ${y}Q${208 - bend} ${y + 4} 168 ${y + 21}Q${212 - bend} ${y + 17} 270 ${y + 13}z`}
-              />
-            );
-          })}
+          <path
+            fill="#11100e"
+            d={Array.from({ length: 8 }, (_, index) => {
+              const y = 88 + index * 25;
+              const bend = index % 2 ? 14 : -6;
+              return `M30 ${y}Q${92 + bend} ${y + 4} 132 ${y + 21}Q${88 + bend} ${y + 17} 30 ${y + 13}zM270 ${y}Q${208 - bend} ${y + 4} 168 ${y + 21}Q${212 - bend} ${y + 17} 270 ${y + 13}z`;
+            }).join('')}
+          />
         </Washed>
         <path d="M145 206h10v98h-10z" fill="#efe6d0" />
         <path d="M150 164q15 21 0 38q-15 -17 0 -38z" fill={RUST} />
@@ -312,18 +335,8 @@ const MAINLINE: Record<string, Sheet> = {
     draw: (title, year) => (
       <>
         <Washed from={270} left={34} right={266} strips={26} pull={60} seed={2.3}>
-          {Array.from({ length: 81 }, (_, cell) => {
-            const row = Math.floor(cell / 9);
-            const column = cell % 9;
-            if ((row * 5 + column * 3 + row * column) % 4 === 0) return null;
-            const side = (row + column) % 3 ? 9 : 18;
-            return (
-              <rect
-                key={cell} x={34 + column * 26} y={98 + row * 26} width={side} height={side}
-                fill={(row * column) % 7 === 3 ? '#e9dcb4' : '#1d1a14'}
-              />
-            );
-          })}
+          <path d={gridSquares(true)} fill="#e9dcb4" />
+          <path d={gridSquares(false)} fill="#1d1a14" />
           <circle cx="150" cy="216" r="62" fill="#b8953f" />
           <circle cx="150" cy="216" r="50" fill="#1d1a14" />
           <path d={star(150, 216, 34)} fill="#e9dcb4" />
@@ -370,10 +383,10 @@ const MAINLINE: Record<string, Sheet> = {
         <path d="M0 378h300v62H0z" fill="#2a1310" />
         <Washed from={300} left={0} right={300} strips={30} pull={78} seed={1.45}>
           {Array.from({ length: 6 }, (_, index) => (
-            <g key={index} fill={index % 2 ? '#7c1f17' : '#982c20'}>
-              <path d={`M${index * 19} 0h19Q${index * 19 + 15} 190 ${index * 15 + 15} 378h-15Q${index * 19 - 2} 190 ${index * 19} 0z`} />
-              <path d={`M${300 - index * 19} 0h-19Q${285 - index * 19} 190 ${285 - index * 15} 378h15Q${302 - index * 19} 190 ${300 - index * 19} 0z`} />
-            </g>
+            <path
+              key={index} fill={index % 2 ? '#7c1f17' : '#982c20'}
+              d={`M${index * 19} 0h19Q${index * 19 + 15} 190 ${index * 15 + 15} 378h-15Q${index * 19 - 2} 190 ${index * 19} 0zM${300 - index * 19} 0h-19Q${285 - index * 19} 190 ${285 - index * 15} 378h15Q${302 - index * 19} 190 ${300 - index * 19} 0z`}
+            />
           ))}
         </Washed>
         <path d="M0 0h300v96H0z" fill="#6a1812" />
@@ -476,8 +489,9 @@ const MAINLINE: Record<string, Sheet> = {
           </g>
         ))}
         <Washed from={344} left={0} right={300} strips={34} pull={62} seed={1.25}>
-          {Array.from({ length: 62 }, (_, index) => {
+          {(start, end) => Array.from({ length: 62 }, (_, index) => {
             const x = index * 5 - 4;
+            if (x > end || x + 9 < start) return null;
             const top = 214 + ((index * 37) % 41) + (x < 150 ? 22 : 0);
             return (
               <path
