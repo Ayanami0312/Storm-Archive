@@ -7,7 +7,6 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $workspace = Split-Path -Parent $root
 $toolchains = Join-Path $workspace 'toolchains'
-$productName = -join ([char[]](0x66B4, 0x96E8, 0x6863, 0x6848))
 
 if (-not $env:JAVA_HOME) {
     $jdkRoot = Join-Path $toolchains 'jdk-21'
@@ -92,7 +91,7 @@ if (-not $Debug) {
     $package = Get-Content (Join-Path $root 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $outputDir = Join-Path $root 'out\android'
     New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
-    $output = Join-Path $outputDir ("{0}-{1}-Android.apk" -f $productName, $package.version)
+    $output = Join-Path $outputDir ("StormArchive-{0}-Android.apk" -f $package.version)
     Copy-Item -LiteralPath $apk -Destination $output -Force
     Write-Host "==> Output: $output"
 } else {

@@ -10,7 +10,8 @@ const root = resolve(import.meta.dirname, '..');
 const source = join(root, 'windows');
 const dist = join(root, 'dist');
 const out = join(root, 'out', 'windows');
-const app = join(out, '暴雨档案');
+// 文件名一律用英文；窗口标题与程序信息仍是中文。
+const app = join(out, 'StormArchive');
 const { version, buildNumber, build } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 // 编译器随 Windows 10 / 11 自带的 .NET Framework 4 提供，不需要另装。
 const compiler = join(process.env.WINDIR ?? 'C:/Windows', 'Microsoft.NET/Framework64/v4.0.30319/csc.exe');
@@ -35,13 +36,13 @@ execFileSync(compiler, [
   `/win32manifest:${join(source, 'app.manifest')}`,
   `/win32icon:${join(root, 'build', 'icon.ico')}`,
   `/r:${join(source, 'lib', 'Microsoft.Web.WebView2.Core.dll')}`,
-  `/out:${join(app, '暴雨档案.exe')}`,
+  `/out:${join(app, 'StormArchive.exe')}`,
   join(source, 'Shell.cs'), about,
 ], { stdio: 'inherit' });
 
 cpSync(join(source, 'lib'), app, { recursive: true });
 cpSync(dist, join(app, 'app'), { recursive: true });
-copyFileSync(join(root, 'docs', 'PORTABLE-README.txt'), join(app, '使用说明.txt'));
+copyFileSync(join(root, 'docs', 'PORTABLE-README.txt'), join(app, 'README.txt'));
 
 if (!process.argv.includes('--dir')) {
   const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -49,7 +50,7 @@ if (!process.argv.includes('--dir')) {
   );
   const zip = new JSZip();
   for (const file of walk(app)) zip.file(relative(app, file).split(sep).join('/'), readFileSync(file));
-  const target = join(out, `暴雨档案-${version}-Windows-x64-便携版.zip`);
+  const target = join(out, `StormArchive-${version}-Windows-x64-portable.zip`);
   writeFileSync(target, await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
   console.log(`已生成 ${relative(root, target)}`);
 } else console.log(`已生成 ${relative(root, app)}`);

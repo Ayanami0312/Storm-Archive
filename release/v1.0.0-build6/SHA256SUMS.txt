@@ -1,3 +1,3 @@
-a20d8f17f8da26cc99b21b5cfc67dc6aabd55de1c8694df516314bf3c5d795f1  暴雨档案-1.0.0-build6-Android.apk
-7c09875f2dd4ca0a0f388f38512a2f151145435797f7a0d24858ff08163e1c86  暴雨档案-1.0.0-build6-Web静态版.zip
-c3b3aec0b0919e33f0062b5b5af5907bcb3bf619ef9130f071a7efa08a72de61  暴雨档案-1.0.0-build6-Windows-x64-便携版.zip
+a20d8f17f8da26cc99b21b5cfc67dc6aabd55de1c8694df516314bf3c5d795f1  StormArchive-1.0.0-build6-Android.apk
+7c09875f2dd4ca0a0f388f38512a2f151145435797f7a0d24858ff08163e1c86  StormArchive-1.0.0-build6-Web-static.zip
+c3b3aec0b0919e33f0062b5b5af5907bcb3bf619ef9130f071a7efa08a72de61  StormArchive-1.0.0-build6-Windows-x64-portable.zip

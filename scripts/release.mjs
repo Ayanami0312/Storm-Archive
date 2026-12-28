@@ -58,8 +58,8 @@ function walk(dir) {
 
 async function collect() {
   check();
-  const windowsZip = join(root, 'out', 'windows', `暴雨档案-${version}-Windows-x64-便携版.zip`);
-  const apk = join(root, 'out', 'android', `暴雨档案-${version}-Android.apk`);
+  const windowsZip = join(root, 'out', 'windows', `StormArchive-${version}-Windows-x64-portable.zip`);
+  const apk = join(root, 'out', 'android', `StormArchive-${version}-Android.apk`);
   const dist = join(root, 'dist');
   const committedAt = Number(git('log', '-1', '--format=%ct')) * 1000;
   for (const file of [join(dist, 'index.html'), windowsZip, apk]) {
@@ -80,12 +80,19 @@ async function collect() {
   const staging = join(root, 'out', `staging-${tag}`);
   rmSync(staging, { recursive: true, force: true });
   mkdirSync(staging, { recursive: true });
-  const prefix = `暴雨档案-${version}-build${build}`;
-  copyFileSync(windowsZip, join(staging, `${prefix}-Windows-x64-便携版.zip`));
+  const prefix = `StormArchive-${version}-build${build}`;
+  copyFileSync(windowsZip, join(staging, `${prefix}-Windows-x64-portable.zip`));
   copyFileSync(apk, join(staging, `${prefix}-Android.apk`));
   const web = new JSZip();
   for (const file of walk(dist)) web.file(relative(dist, file).split(sep).join('/'), readFileSync(file));
-  writeFileSync(join(staging, `${prefix}-Web静态版.zip`), await web.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
+  writeFileSync(join(staging, `${prefix}-Web-static.zip`), await web.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
+
+  // 安装包及其内容的文件名只用英文。
+  for (const name of readdirSync(staging)) {
+    const inside = Object.keys((await JSZip.loadAsync(readFileSync(join(staging, name)))).files);
+    const bad = [name, ...inside].find((item) => /[^\x20-\x7e]/.test(item));
+    if (bad) throw new Error(`${name} 里有非英文的文件名：${bad}`);
+  }
 
   const sums = readdirSync(staging).sort().map((name) =>
     `${createHash('sha256').update(readFileSync(join(staging, name))).digest('hex')}  ${name}`,

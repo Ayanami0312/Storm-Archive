@@ -45,8 +45,8 @@
 
 ### Windows（推荐，免安装便携版）
 
-1. 解压 `release/v1.0.0-build6/` 中的 `暴雨档案-1.0.0-build6-Windows-x64-便携版.zip` 到任意文件夹。
-2. 双击 `暴雨档案.exe`。
+1. 解压 `release/v1.0.0-build6/` 中的 `StormArchive-1.0.0-build6-Windows-x64-portable.zip` 到任意文件夹。
+2. 双击 `暴雨档案.exe`（构建 7 起改名为 `StormArchive.exe`）。
 3. 首次启动会载入内置快照；此后点击顶部的 **同步** 即可检查更新。
 
 - 便携版不写注册表、不需要管理员权限；换电脑或移动时要连同整个文件夹一起。
@@ -54,11 +54,11 @@
 - 用过构建 5 或更早的版本时，第一次打开会自动复制原来的书架、进度与设置（复制前请先关掉旧版）；旧版的数据保留不动。
 - 未做商业代码签名，Windows 首次运行可能显示「已保护你的电脑」：点「更多信息」→「仍要运行」。
 - 数据保存在 `%APPDATA%\StormArchive\WebView2`，可在应用内「设置 → 本地数据」管理或清除。
-- 压缩包内的 `使用说明.txt` 附有同样的快速上手说明。
+- 压缩包内的 `使用说明.txt`（构建 7 起改名为 `README.txt`）附有同样的快速上手说明。
 
 ### Android（APK，Android 7.0+）
 
-1. 取 `release/v1.0.0-build6/` 中的 `暴雨档案-1.0.0-build6-Android.apk`。
+1. 取 `release/v1.0.0-build6/` 中的 `StormArchive-1.0.0-build6-Android.apk`。
 2. 在 Android 7.0（API 24）及以上设备上安装；首次安装时按系统提示允许当前文件管理器或浏览器「安装未知应用」。
 3. 首次启动会载入内置快照，之后可离线阅读。
 
@@ -70,7 +70,7 @@
 
 ### 任意 PC / 浏览器 / PWA
 
-`dist/` 是完整的静态站点（相对路径构建，可放在任意子目录）；也可以直接解压 `release/v1.0.0-build6/` 中的 `暴雨档案-1.0.0-build6-Web静态版.zip`。把整个目录部署到任意静态服务器即可，例如：
+`dist/` 是完整的静态站点（相对路径构建，可放在任意子目录）；也可以直接解压 `release/v1.0.0-build6/` 中的 `StormArchive-1.0.0-build6-Web-static.zip`。把整个目录部署到任意静态服务器即可，例如：
 
 ```bash
 # 任选一种方式托管
@@ -356,7 +356,7 @@ node scripts/qa-android-seed-fallback.mjs  # Android 风格资源目录（.gz �
 - **构建号**每次发包加 1，同时也是 Android 的 `versionCode`，不能重复或回退；
 - **版本号**在功能有变化时提高。
 
-发布包归档在 `release/v<版本号>-build<构建号>/`，包含三个安装包、`RELEASE_NOTES.md` 与 `SHA256SUMS.txt`。安装包只留在本机，发布说明与校验值由 Git 记录；各版改动见 [CHANGELOG.md](CHANGELOG.md)。
+发布包归档在 `release/v<版本号>-build<构建号>/`，包含三个安装包、`RELEASE_NOTES.md` 与 `SHA256SUMS.txt`。安装包不进 Git，只留在本机和 GitHub Releases（从构建 5 起），发布说明与校验值由 Git 记录。从构建 6 起，安装包与 GitHub Releases 的文件名只用英文，构建 7 起包内的程序与说明也一样，`npm run release` 会检查；各版改动见 [CHANGELOG.md](CHANGELOG.md)。
 
 | 目录 | 日期 | 对应源码 |
 | --- | --- | --- |

@@ -64,6 +64,8 @@
   "build": {
     "appId": "studio.stormarchive.reverse1999",
     "productName": "暴雨档案",
+    "executableName": "StormArchive",
+    "artifactName": "StormArchive-${version}-${os}-${arch}.${ext}",
     "copyright": "非官方同人剧情查阅器 · 剧情文本版权归其各自权利人所有",
     "directories": {
       "output": "out/electron",
