@@ -356,7 +356,7 @@ export function Library({ onOpenSync, onOpenPrefs }: LibraryProps) {
             aria-hidden="true"
             type="button"
           >
-            <ArchivePlate volume={staged} />
+            <ArchivePlate volume={staged} large />
           </button>
         </section>
       )}
@@ -429,7 +429,7 @@ export function Library({ onOpenSync, onOpenPrefs }: LibraryProps) {
           <a href="https://github.com/Ayanami0312/Reverse1999-Story-Compendium" target="_blank" rel="noreferrer noopener">
             Ayanami0312 / Reverse1999-Story-Compendium
           </a>
-          ，《重返未来：1999》的名称、角色、剧情文本及相关内容的权利归其各自权利人所有。
+          ；书架海报取自游戏美术，版权归深蓝互动所有。《重返未来：1999》的名称、角色、剧情文本及相关内容的权利归其各自权利人所有。
         </p>
         <p>
           本地档案来自{originLabel}
