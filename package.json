@@ -21,8 +21,7 @@
     "android:assets": "node scripts/build-android-assets.mjs",
     "android:sync": "npm run build && cap sync android",
     "android:apk": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-android.ps1",
-    "dist:win": "npm run build && electron-builder --win zip",
-    "dist:win:installer": "npm run build && electron-builder --win portable nsis",
+    "dist:win": "npm run build && node scripts/build-windows.mjs",
     "dist:dir": "npm run build && electron-builder --dir",
     "release:check": "node scripts/release.mjs check",
     "release:collect": "node scripts/release.mjs collect",
@@ -72,12 +71,6 @@
     },
     "electronDist": "node_modules/electron/dist",
     "npmRebuild": false,
-    "extraFiles": [
-      {
-        "from": "docs/PORTABLE-README.txt",
-        "to": "使用说明.txt"
-      }
-    ],
     "files": [
       "dist/**/*",
       "electron/**/*",
@@ -89,28 +82,6 @@
       "zh-CN",
       "en-US"
     ],
-    "win": {
-      "target": [
-        {
-          "target": "zip",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "build/icon.ico",
-      "artifactName": "暴雨档案-${version}-Windows-${arch}-便携版.${ext}"
-    },
-    "portable": {
-      "artifactName": "暴雨档案-${version}-Windows便携版.exe"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "shortcutName": "暴雨档案",
-      "artifactName": "暴雨档案-${version}-Windows安装包.${ext}"
-    },
     "linux": {
       "target": [
         "AppImage"

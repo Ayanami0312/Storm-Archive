@@ -49,9 +49,11 @@
 2. 双击 `暴雨档案.exe`。
 3. 首次启动会载入内置快照；此后点击顶部的 **同步** 即可检查更新。
 
-- 便携版不写注册表、不需要管理员权限。
+- 便携版不写注册表、不需要管理员权限；换电脑或移动时要连同整个文件夹一起。
+- 界面由 Windows 的 WebView2 显示：Windows 11 自带，Windows 10 大多已经装好；缺少时程序会提示并打开微软的下载页。
+- 用过构建 5 或更早的版本时，第一次打开会自动复制原来的书架、进度与设置（复制前请先关掉旧版）；旧版的数据保留不动。
 - 未做商业代码签名，Windows 首次运行可能显示「已保护你的电脑」：点「更多信息」→「仍要运行」。
-- 数据保存在 `%APPDATA%\StormArchive`，可在应用内「设置 → 本地数据」管理或清除。
+- 数据保存在 `%APPDATA%\StormArchive\WebView2`，可在应用内「设置 → 本地数据」管理或清除。
 - 压缩包内的 `使用说明.txt` 附有同样的快速上手说明。
 
 ### Android（APK，Android 7.0+）
@@ -316,9 +318,8 @@ npm run seed             # 重新生成五语种内置快照（需要本地上�
 npm run icons            # 重新生成 PWA 图标与 Windows .ico
 npm run build            # 类型检查 + Vite 生产构建 + 清理旧 .woff 回退
 npm run preview          # 本地预览 dist（127.0.0.1:4173）
-npm run dist:win         # 构建 Windows x64 便携 ZIP（推荐，输出到 out/electron）
-npm run dist:win:installer  # 尝试构建 portable EXE + NSIS 安装包（可选）
-npm run dist:dir         # 仅生成未打包目录（out/electron/win-unpacked）
+npm run dist:win         # 构建 Windows x64 便携 ZIP（输出到 out/windows，只能在 Windows 上执行）
+npm run dist:dir         # 用 Electron 生成当前系统的未打包目录（out/electron，供 macOS / Linux 使用）
 npm run android:assets   # 重新生成 Android 图标与启动页
 npm run android:sync     # 构建 Web 并同步到 Android 工程
 npm run android:apk      # 构建、签名、校验并输出 Android APK（out/android）
@@ -343,7 +344,8 @@ node scripts/qa-android-seed-fallback.mjs  # Android 风格资源目录（.gz �
   ```
 
   随后在 `android/keystore.properties` 写入 `storeFile=keystore/storm-archive-release.jks`、`storePassword=...`、`keyAlias=stormarchive`、`keyPassword=...`。
-- 构建 Windows 安装包时，某些环境中的 32 位 `makensis.exe` 可能因大文件内存映射失败；此时优先使用 `dist:win` 生成的便携 ZIP，或在普通 Windows 10/11 桌面环境执行 `npm run dist:win:installer`。
+- Windows 版的外壳在 `windows/`，用系统自带的 C# 编译器（.NET Framework 4）编译，不需要另装工具；`windows/lib/` 是微软 WebView2 SDK 1.0.4402.50 的两个文件与许可证。只想要文件夹时可执行 `node scripts/build-windows.mjs --dir`。
+- 测试 Windows 版时用 `--user-data-dir=<文件夹>` 换一个数据目录，环境变量 `STORM_DEBUG_PORT` 可打开远程调试端口。
 - 在没有图形桌面的 CI 或受限环境中直接运行 Electron，可能遇到与系统用户数据目录相关的启动失败；本机测试时使用 `--user-data-dir` 指向可写目录即可。普通桌面用户无需关心。
 - 安装依赖时如需使用 Electron 镜像，可设置 `ELECTRON_MIRROR`（例如 `https://npmmirror.com/mirrors/electron/`）。
 
@@ -384,7 +386,9 @@ storm-archive/
 │  │  ├─ catalog.ts         # 语言 README 目录解析与目录树对账
 │  │  ├─ github.ts          # GitHub API / raw / 镜像下载
 │  │  ├─ packs.ts           # 更新检测、增量拉取、快照、本地导入
-│  │  ├─ db.ts              # IndexedDB 封装与全文检索
+│  │  ├─ db.ts              # IndexedDB 封装
+│  │  ├─ search.ts          # 全文检索
+│  │  ├─ background.ts      # 在后台线程里检索、安装内置快照（searchWorker.ts / installWorker.ts）
 │  │  ├─ preferences.ts     # 35+ 项阅读设置、主题、默认值
 │  │  └─ hash.ts / fontLoader.ts / format.ts
 │  ├─ state/                # ArchiveContext、Toast、hash 路由
@@ -396,7 +400,8 @@ storm-archive/
 │  ├─ icons/ · icon.svg     # PWA 图标
 │  ├─ manifest.webmanifest
 │  └─ sw.js                 # Service Worker
-├─ electron/                # 主进程与 preload（自定义 Art Deco 标题栏、storm:// 协议）
+├─ windows/                 # Windows 版外壳（WebView2，C#）
+├─ electron/                # macOS / Linux 与开发用的 Electron 外壳（主进程与 preload、storm:// 协议）
 ├─ android/                 # Capacitor 8 Android 原生工程（签名、图标、启动页、SystemBars）
 ├─ capacitor.config.json    # Capacitor 应用 ID、离线资源目录与系统栏配置
 ├─ scripts/                 # seed / pipeline 校验 / 图标 / 截图 / dist 清理 / Android 构建与 QA
@@ -413,7 +418,8 @@ storm-archive/
 ### 技术栈
 
 - **React 19 + TypeScript + Vite 8**，无 Tailwind、无 UI 组件库；全部界面与装饰图形手写 CSS/SVG；
-- **Electron 45**（Windows portable / macOS / Linux）；
+- **WebView2**（Windows 版，外壳用 C# / .NET Framework 4 编写）；
+- **Electron 45**（macOS / Linux 与开发调试）；
 - **Capacitor 8.7.1**（Android WebView 原生壳，minSdk 24 / targetSdk 36，Gradle 8.14.3 / AGP 8.13.0）；
 - **IndexedDB (`idb`)** 保存语种包、章节、检索索引、进度、书签；
 - **fflate** 解压内置快照，**JSZip** 导出 Markdown 压缩包；
@@ -442,10 +448,9 @@ storm-archive/
   - 导入后再次检查更新，正确识别为「时间线可以对齐 / 0 章节变化」；
   - 导出单章 Markdown、导出 Markdown 压缩包、清除阅读记录、移除语种包；
   - 生产构建的 Service Worker 安装、离线刷新、离线打开阅读器与离线全文检索；
-  - 打包后的 Electron 可执行文件（从最终 ZIP 解压的 `暴雨档案.exe`）启动、`storm://` 协议、自定义标题栏、内置快照与阅读器；
+  - 打包后的 Electron 可执行文件（构建 5 及更早，从最终 ZIP 解压的 `暴雨档案.exe`）启动、`storm://` 协议、自定义标题栏、内置快照与阅读器；
   - Windows 便携 ZIP 构建成功。
 - 未完成/未验证项：
-  - NSIS 安装包在当前环境因 `makensis.exe` 内存映射错误未生成（详见构建章节）；
   - macOS / Linux 二进制未在本机生成与签名；
   - 正式代码签名未配置（Windows 首次运行会有 SmartScreen 提示）。
 
@@ -482,7 +487,7 @@ storm-archive/
 - GitHub 更新检测依赖公共 API，未登录用户受每小时 60 次限制；应用不会绕过配额限制，镜像只影响原始文件下载；
 - 内置快照是上游某一时刻的副本，不会自动更新，除非重新运行 `npm run seed` 并发布新版本；日常剧情更新通过 GitHub 同步完成；
 - 书签、阅读进度、设置按设备/浏览器存储，不会云同步；卸载/清除浏览器数据会导致本地数据不可见；
-- 桌面版使用 Electron 45，Windows 包体较大（解压后约 405 MB，ZIP 约 200 MB）；这是为了内嵌完整快照、字体与可离线运行的运行时；
+- Windows 版不再内嵌浏览器内核，改用系统的 WebView2，解压后约 48 MB（构建 5 为 405 MB）；体积主要是内置快照与字体。未签名的大体积主程序会被火绒等安全软件长时间扫描，构建 5 及更早的版本开机后第一次打开因此要等半分钟以上；
 - Android 版以 Capacitor WebView 承载现有界面，APK 约 55 MB；WebView 中依赖浏览器点击下载的 Markdown 导出（单章 `.md` / 压缩包）未做原生下载适配，需要导出时建议使用 PC 或 Web 版；
 - Android 原生壳不注册 Service Worker（资源已随 APK 打包）；内置快照在资源打包时会被 AAPT2 解压并去掉 `.gz` 后缀，应用通过 `.json.gz` → `.json` 的读取回退兼容；
 - 项目不包含任何账号、评论、上传、遥测、在线统计或广告模块。

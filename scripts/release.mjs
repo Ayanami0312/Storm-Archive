@@ -58,7 +58,7 @@ function walk(dir) {
 
 async function collect() {
   check();
-  const windowsZip = join(root, 'out', 'electron', `暴雨档案-${version}-Windows-x64-便携版.zip`);
+  const windowsZip = join(root, 'out', 'windows', `暴雨档案-${version}-Windows-x64-便携版.zip`);
   const apk = join(root, 'out', 'android', `暴雨档案-${version}-Android.apk`);
   const dist = join(root, 'dist');
   const committedAt = Number(git('log', '-1', '--format=%ct')) * 1000;
@@ -70,8 +70,9 @@ async function collect() {
   // 三个包必须来自同一次界面构建。
   const entry = readFileSync(join(dist, 'index.html'), 'utf8').match(/assets\/(index-[\w-]+\.js)/)?.[1];
   if (!entry) throw new Error('dist/index.html 里找不到入口脚本');
-  const asar = await (await JSZip.loadAsync(readFileSync(windowsZip))).file('resources/app.asar')?.async('nodebuffer');
-  if (!asar?.includes(entry)) throw new Error('Windows 包与 dist 不是同一次构建');
+  if (!(await JSZip.loadAsync(readFileSync(windowsZip))).file(`app/assets/${entry}`)) {
+    throw new Error('Windows 包与 dist 不是同一次构建');
+  }
   if (!(await JSZip.loadAsync(readFileSync(apk))).file(`assets/public/assets/${entry}`)) {
     throw new Error('Android 包与 dist 不是同一次构建');
   }
