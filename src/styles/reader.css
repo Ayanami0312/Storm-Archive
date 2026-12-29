@@ -1086,7 +1086,8 @@
   .reader-toc__close {
     display: inline-flex;
   }
-  .reader-bar__btn--desktop {
+  .reader-bar__btn--desktop,
+  .setting-row--desktop {
     display: none;
   }
 }

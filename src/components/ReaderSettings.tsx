@@ -50,6 +50,7 @@ function SliderControl({
   max,
   step,
   stepper = false,
+  desktopOnly = false,
   onChange,
 }: {
   label: string;
@@ -61,11 +62,13 @@ function SliderControl({
   step: number;
   /** Buttons at both ends, for a value that is hard to hit with a finger. */
   stepper?: boolean;
+  /** Hidden together with the desktop buttons of the reader's top bar. */
+  desktopOnly?: boolean;
   onChange: (value: number) => void;
 }) {
   const id = useId();
   return (
-    <div className="setting-row setting-row--slider">
+    <div className={`setting-row setting-row--slider${desktopOnly ? ' setting-row--desktop' : ''}`}>
       <div className="setting-row__head">
         <label htmlFor={id}>{label}</label>
         <output htmlFor={id}>{display}</output>
@@ -533,7 +536,7 @@ export function ReaderSettingsDrawer({
                 onChange={(value) => set('readingMode', value)}
               />
               <ToggleControl label="翻页动效" hint="分幕翻页时，让新的一页缓缓浮现。" checked={settings.pageTurnAnimation} onChange={(value) => set('pageTurnAnimation', value)} />
-              <SliderControl label="自动滚动速度" hint="点击阅读栏中的播放键开始自动滚动；滚动鼠标滚轮或触碰屏幕会暂停。数值越大越快。" value={settings.autoScrollSpeed} display={`${settings.autoScrollSpeed} / 10`} min={1} max={10} step={1} onChange={(value) => set('autoScrollSpeed', value)} />
+              <SliderControl label="自动滚动速度" hint="点击阅读栏中的播放键开始自动滚动；滚动鼠标滚轮或触碰屏幕会暂停。数值越大越快。" value={settings.autoScrollSpeed} display={`${settings.autoScrollSpeed} / 10`} min={1} max={10} step={1} desktopOnly onChange={(value) => set('autoScrollSpeed', value)} />
 
               <SectionTitle>阅读引导</SectionTitle>
               <ToggleControl label="聚焦当前段落" hint="在正在读的段落左侧加一道标记。" checked={settings.highlightParagraph} onChange={(value) => set('highlightParagraph', value)} />

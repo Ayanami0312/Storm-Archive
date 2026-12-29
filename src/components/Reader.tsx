@@ -1264,12 +1264,17 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
     if (!autoScroll || settings.readingMode !== 'scroll') return;
     let raf = 0;
     let last = performance.now();
+    let place = scrollRef.current?.scrollTop ?? 0;
     const step = (now: number) => {
       const container = scrollRef.current;
       if (!container) return;
       const delta = Math.min(64, now - last) / 1000;
       last = now;
-      container.scrollTop += delta * settings.autoScrollSpeed * 13;
+      // The page only stands on whole pixels, so the exact place is kept here: at a slow speed a frame
+      // moves less than one. After a move by hand it goes on from there.
+      if (Math.abs(container.scrollTop - place) > 1) place = container.scrollTop;
+      place += delta * settings.autoScrollSpeed * 13;
+      container.scrollTop = place;
       if (container.scrollTop + container.clientHeight >= container.scrollHeight - 2) {
         setAutoScroll(false);
         return;
