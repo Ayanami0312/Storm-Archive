@@ -45,8 +45,8 @@
 
 ### Windows（推荐，免安装便携版）
 
-1. 解压 `release/v1.0.0-build6/` 中的 `StormArchive-1.0.0-build6-Windows-x64-portable.zip` 到任意文件夹。
-2. 双击 `暴雨档案.exe`（构建 7 起改名为 `StormArchive.exe`）。
+1. 解压 `release/v1.0.0-build7/` 中的 `StormArchive-1.0.0-build7-Windows-x64-portable.zip` 到任意文件夹。
+2. 双击 `StormArchive.exe`（构建 6 及更早的版本是 `暴雨档案.exe`）。
 3. 首次启动会载入内置快照；此后点击顶部的 **同步** 即可检查更新。
 
 - 便携版不写注册表、不需要管理员权限；换电脑或移动时要连同整个文件夹一起。
@@ -54,15 +54,15 @@
 - 用过构建 5 或更早的版本时，第一次打开会自动复制原来的书架、进度与设置（复制前请先关掉旧版）；旧版的数据保留不动。
 - 未做商业代码签名，Windows 首次运行可能显示「已保护你的电脑」：点「更多信息」→「仍要运行」。
 - 数据保存在 `%APPDATA%\StormArchive\WebView2`，可在应用内「设置 → 本地数据」管理或清除。
-- 压缩包内的 `使用说明.txt`（构建 7 起改名为 `README.txt`）附有同样的快速上手说明。
+- 压缩包内的 `README.txt` 附有同样的快速上手说明。
 
 ### Android（APK，Android 7.0+）
 
-1. 取 `release/v1.0.0-build6/` 中的 `StormArchive-1.0.0-build6-Android.apk`。
+1. 取 `release/v1.0.0-build7/` 中的 `StormArchive-1.0.0-build7-Android.apk`。
 2. 在 Android 7.0（API 24）及以上设备上安装；首次安装时按系统提示允许当前文件管理器或浏览器「安装未知应用」。
 3. 首次启动会载入内置快照，之后可离线阅读。
 
-- 应用 ID：`studio.stormarchive.reverse1999`；版本 `1.0.0`（versionCode 6）；minSdk 24 / targetSdk 36。
+- 应用 ID：`studio.stormarchive.reverse1999`；版本 `1.0.0`（versionCode 7）；minSdk 24 / targetSdk 36。
 - APK 已使用发布密钥签名，`apksigner` 校验通过 **APK Signature Scheme v2 + v3**。
 - 签名证书 SHA-256 指纹：`46:35:90:A7:5E:89:6D:E0:D2:2A:2B:6E:65:36:34:3A:AA:76:01:F9:D1:FB:5D:7E:0D:D2:F3:69:BB:3E:D3:85`。
 - 数据保存在应用私有存储中，卸载应用会连同书架、进度与设置一并清除。
@@ -70,7 +70,7 @@
 
 ### 任意 PC / 浏览器 / PWA
 
-`dist/` 是完整的静态站点（相对路径构建，可放在任意子目录）；也可以直接解压 `release/v1.0.0-build6/` 中的 `StormArchive-1.0.0-build6-Web-static.zip`。把整个目录部署到任意静态服务器即可，例如：
+`dist/` 是完整的静态站点（相对路径构建，可放在任意子目录）；也可以直接解压 `release/v1.0.0-build7/` 中的 `StormArchive-1.0.0-build7-Web-static.zip`。把整个目录部署到任意静态服务器即可，例如：
 
 ```bash
 # 任选一种方式托管
@@ -360,6 +360,7 @@ node scripts/qa-android-seed-fallback.mjs  # Android 风格资源目录（.gz �
 
 | 目录 | 日期 | 对应源码 |
 | --- | --- | --- |
+| `release/v1.0.0-build7/` | 2026-12-29 | 标签 `v1.0.0-build7` |
 | `release/v1.0.0-build6/` | 2026-12-28 | 标签 `v1.0.0-build6` |
 | `release/v1.0.0-build5/` | 2026-12-26 | 标签 `v1.0.0-build5` |
 | `release/v1.0.0-build4/` | 2026-12-26 | 标签 `v1.0.0-build4` |
@@ -371,7 +372,7 @@ node scripts/qa-android-seed-fallback.mjs  # Android 风格资源目录（.gz �
 发布新版本：
 
 1. 修改 `package.json` 的 `buildNumber` 与 `android/app/build.gradle` 的 `versionCode`；需要提高版本号时运行 `npm version <版本号> --no-git-tag-version`，其余要同步的位置由 `npm run release:check` 逐一指出；
-2. 在 `CHANGELOG.md` 增加一节，标题形如 `## 1.1.0 构建 7 — 2027-01-10`；
+2. 在 `CHANGELOG.md` 增加一节，标题形如 `## 1.1.0 构建 8 — 2027-01-10`；
 3. 提交全部改动；
 4. 运行 `npm run release`。版本号不一致、有未提交的改动、版本已发布过，或三个包不是同一次构建，都会中止；
 5. 提交新生成的发布说明与校验值。
@@ -471,7 +472,7 @@ storm-archive/
 
 ### Android 构建与签名验证
 
-- Capacitor 8.7.1 工程，`studio.stormarchive.reverse1999`，versionName 1.0.0（构建 1 为 versionCode 1，构建 2 为 versionCode 2，构建 3 为 versionCode 3，构建 4 为 versionCode 4，构建 5 为 versionCode 5，构建 6 为 versionCode 6），minSdk 24 / targetSdk 36；
+- Capacitor 8.7.1 工程，`studio.stormarchive.reverse1999`，versionName 1.0.0（构建 1 为 versionCode 1，构建 2 为 versionCode 2，构建 3 为 versionCode 3，构建 4 为 versionCode 4，构建 5 为 versionCode 5，构建 6 为 versionCode 6，构建 7 为 versionCode 7），minSdk 24 / targetSdk 36；
 - Gradle 8.14.3 + AGP 8.13.0 + JDK 21 执行 `assembleRelease` 成功；
 - `apksigner verify --verbose --print-certs`：`Verifies`，v2 / v3 签名均通过，单签名者，RSA 4096，证书 SHA-256 指纹如「直接使用」章节；
 - `zipalign -c -P 16 -v 4`：`Verification successful`；
@@ -491,8 +492,8 @@ storm-archive/
 - GitHub 更新检测依赖公共 API，未登录用户受每小时 60 次限制；应用不会绕过配额限制，镜像只影响原始文件下载；
 - 内置快照是上游某一时刻的副本，不会自动更新，除非重新运行 `npm run seed` 并发布新版本；日常剧情更新通过 GitHub 同步完成；
 - 书签、阅读进度、设置按设备/浏览器存储，不会云同步；卸载/清除浏览器数据会导致本地数据不可见；
-- Windows 版不再内嵌浏览器内核，改用系统的 WebView2，解压后约 48 MB（构建 5 为 405 MB）；体积主要是内置快照与字体。未签名的大体积主程序会被火绒等安全软件长时间扫描，构建 5 及更早的版本开机后第一次打开因此要等半分钟以上；
-- Android 版以 Capacitor WebView 承载现有界面，APK 约 55 MB；WebView 中依赖浏览器点击下载的 Markdown 导出（单章 `.md` / 压缩包）未做原生下载适配，需要导出时建议使用 PC 或 Web 版；
+- Windows 版不再内嵌浏览器内核，改用系统的 WebView2，解压后约 73 MB（构建 5 为 405 MB）；体积主要是内置快照、书架海报与字体。未签名的大体积主程序会被火绒等安全软件长时间扫描，构建 5 及更早的版本开机后第一次打开因此要等半分钟以上；
+- Android 版以 Capacitor WebView 承载现有界面，APK 约 81 MB；WebView 中依赖浏览器点击下载的 Markdown 导出（单章 `.md` / 压缩包）未做原生下载适配，需要导出时建议使用 PC 或 Web 版；
 - Android 原生壳不注册 Service Worker（资源已随 APK 打包）；内置快照在资源打包时会被 AAPT2 解压并去掉 `.gz` 后缀，应用通过 `.json.gz` → `.json` 的读取回退兼容；
 - 项目不包含任何账号、评论、上传、遥测、在线统计或广告模块。
 
