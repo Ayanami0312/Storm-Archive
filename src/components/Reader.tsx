@@ -41,6 +41,7 @@ import {
   readerCssVars,
   readerDataAttrs,
   saveTocOpen,
+  SETTING_LIMITS,
   type ReaderSettings,
   type ThemeId,
 } from '../core/preferences';
@@ -87,6 +88,7 @@ import { ReaderSettingsDrawer, type SettingsTab } from './ReaderSettings';
 import { storm } from './Storm';
 import { StoryBlocks } from './StoryBlocks';
 import { Ticket } from './Ticket';
+import { tapWithoutFocus } from './tapWithoutFocus';
 import { useReadingSizes, withRealSizes, type ReadingPlace } from './useReadingSizes';
 import { useRainAudio } from './useRainAudio';
 
@@ -1037,6 +1039,12 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
   /* Heights of the text away from the screen                      */
   /* ------------------------------------------------------------ */
 
+  // Colours and page effects do not move the text, so a day/night switch need not measure it again.
+  const sizeKey = useMemo(() => {
+    const { theme, customPaper, customInk, customAccent, brightness, contrast, paperTexture, grain, vignette,
+      rainLines, rainLineIntensity, rainAudio, rainVolume, autoScrollSpeed, speakerColor, ...sizes } = settings;
+    return JSON.stringify(sizes);
+  }, [settings]);
   useReadingSizes(
     scrollRef,
     doc && storedMarkdown
@@ -1054,13 +1062,13 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
       : null,
     () => activeEpisodeIdRef.current,
     placeRef,
-    [doc, storedMarkdown, compareActive, compareDoc, settings, pageIndex],
+    [doc, storedMarkdown, compareActive, compareDoc, sizeKey, pageIndex],
   );
 
   // Text further down asks for its characters only when it is laid out; fetch them now instead.
   useEffect(() => {
-    if (storedMarkdown && complete) loadGlyphs(settings, storedMarkdown);
-  }, [complete, settings, storedMarkdown]);
+    if (storedMarkdown && complete) loadGlyphs(settingsRef.current, storedMarkdown);
+  }, [complete, settings.cjkFont, settings.fontWeight, settings.latinFont, storedMarkdown]);
 
   /* ------------------------------------------------------------ */
   /* Initial restore (runs before paint)                           */
@@ -1478,7 +1486,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
 
   const adjustFontSize = useCallback(
     (delta: number) => {
-      const next = clamp(settingsRef.current.fontSize + delta, 14, 34);
+      const next = clamp(settingsRef.current.fontSize + delta, ...SETTING_LIMITS.fontSize);
       updateSettings({ fontSize: next });
     },
     [updateSettings],
@@ -1613,6 +1621,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
       data-spine={settings.spineShadow ? 'on' : 'off'}
       data-reveal={settings.paragraphReveal ? 'on' : 'off'}
       data-page-turn={settings.pageTurnAnimation ? 'on' : 'off'}
+      onMouseDown={tapWithoutFocus}
     >
       <header className="reader-bar">
         <button
@@ -1885,10 +1894,8 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
             </div>
           </div>
 
-          <div className="reader-fx reader-fx--texture" aria-hidden="true" />
-          <div className="reader-fx reader-fx--grain" aria-hidden="true" />
-          <div className="reader-fx reader-fx--rain" aria-hidden="true" />
-          <div className="reader-fx reader-fx--vignette" aria-hidden="true" />
+          {settings.rainLines && <div className="reader-fx reader-fx--rain" aria-hidden="true" />}
+          {settings.vignette > 0 && <div className="reader-fx reader-fx--vignette" aria-hidden="true" />}
           <div className="reader-progress-line" aria-hidden="true">
             <span ref={progressFillRef} />
           </div>

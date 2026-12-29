@@ -110,6 +110,7 @@ export function useReadingSizes(
     if (!container || !canvas || !textOf) return;
     let width = canvas.clientWidth;
     let timer = 0;
+    let frame = 0;
     const rest = (delay: number) => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
@@ -123,9 +124,23 @@ export function useReadingSizes(
       // A new font size or width moves everything; stay with the paragraph being read.
       const { row, top } = place.current;
       if (!row?.isConnected || container.scrollTop <= 0) return;
-      withRealSizes(row, () => {
+      const stay = () => {
         container.scrollTop += row.getBoundingClientRect().top - container.getBoundingClientRect().top - top;
-      });
+      };
+      // The browser would correct the place once more, from where the text stood before.
+      container.style.overflowAnchor = 'none';
+      withRealSizes(row, stay);
+      const placed = container.scrollTop;
+      // The heights settle within two frames (see applySizes and withRealSizes).
+      window.cancelAnimationFrame(frame);
+      const after = (frames: number) => {
+        frame = window.requestAnimationFrame(() => {
+          if (frames > 1) return after(frames - 1);
+          if (container.scrollTop === placed) stay();
+          container.style.overflowAnchor = '';
+        });
+      };
+      after(3);
     };
     update();
     const observer = new ResizeObserver(() => {
@@ -138,6 +153,8 @@ export function useReadingSizes(
     return () => {
       observer.disconnect();
       window.clearTimeout(timer);
+      window.cancelAnimationFrame(frame);
+      container.style.overflowAnchor = '';
       container.removeEventListener('scroll', onScroll);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

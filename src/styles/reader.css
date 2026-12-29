@@ -215,7 +215,19 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--rd-bg);
+  --light-leak: linear-gradient(transparent, transparent);
+  background-color: var(--rd-bg);
+  /* Grain and paper are blended into the page behind the text. As layers above it they would be blended again
+     for every frame, for each small movement anywhere on the screen. */
+  background-image:
+    var(--rd-grain-img),
+    var(--rd-texture-img),
+    repeating-linear-gradient(0deg, rgb(222 216 202 / calc(var(--rd-texture) * 0.012)) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgb(222 216 202 / calc(var(--rd-texture) * 0.007)) 0 1px, transparent 1px 11px),
+    var(--light-leak);
+  background-size: 150px 150px, 220px 220px, 100% 4px, 11px 100%, auto;
+  background-blend-mode: soft-light, overlay, overlay, overlay, normal;
+  filter: var(--rd-filter);
   container: page / inline-size;
 }
 .reader-scroll {
@@ -225,15 +237,15 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--rd-bg);
   color: var(--rd-ink);
-  filter: brightness(var(--rd-brightness)) contrast(var(--rd-contrast));
+  /* The text is see-through now; without this it would be drawn again for every scroll step on a 100 % screen. */
+  will-change: transform;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--rd-ink) 28%, transparent) transparent;
 }
 /* The two house themes keep the light leak of the volume being read. */
-.reader.is-toc-collapsed:is([data-theme='nightshow'], [data-theme='matinee']) .reader-scroll {
-  background-image: radial-gradient(
+.reader.is-toc-collapsed:is([data-theme='nightshow'], [data-theme='matinee']) .reader-stage {
+  --light-leak: radial-gradient(
     60vw 46vh at 0% 104%,
     color-mix(in srgb, var(--era) 26%, transparent),
     transparent 70%
@@ -264,20 +276,6 @@
   inset: 0;
   z-index: 4;
   pointer-events: none;
-}
-.reader-fx--texture {
-  background-image: var(--noise-img),
-    repeating-linear-gradient(0deg, rgba(222, 216, 202, 0.035) 0 1px, transparent 1px 4px),
-    repeating-linear-gradient(90deg, rgba(222, 216, 202, 0.02) 0 1px, transparent 1px 11px);
-  background-size: 220px 220px, 100% 4px, 11px 100%;
-  opacity: calc(var(--rd-texture) * 0.34);
-  mix-blend-mode: overlay;
-}
-.reader-fx--grain {
-  background-image: var(--noise-img);
-  background-size: 150px 150px;
-  opacity: calc(var(--rd-grain) * 0.6);
-  mix-blend-mode: soft-light;
 }
 .reader-fx--rain {
   background-image: repeating-linear-gradient(
@@ -1058,5 +1056,22 @@
   .reading-canvas {
     padding-right: min(var(--rd-pad), 24px);
     padding-left: min(var(--rd-pad), 24px);
+  }
+  /* Headings that fit the smaller text of a phone. */
+  .chapter-head__title,
+  .chapter-end h2 {
+    font-size: 32px;
+  }
+  .chapter-head__latin {
+    font-size: 19px;
+  }
+  .chapter-head__synopsis {
+    font-size: 15px;
+  }
+  .episode__number {
+    font-size: 88px;
+  }
+  .episode__title {
+    font-size: 23px;
   }
 }

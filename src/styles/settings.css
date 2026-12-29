@@ -86,31 +86,34 @@
   position: relative;
   height: 226px;
   overflow: hidden;
-  background: var(--rd-bg);
+  background: var(--rd-grain-img) 0 0 / 150px 150px var(--rd-bg);
+  background-blend-mode: soft-light;
   color: var(--rd-ink);
+}
+.settings-preview::after {
+  content: '';
+  position: absolute;
+  inset: 80% 0 0;
+  background: linear-gradient(transparent, var(--rd-bg));
 }
 .settings-preview__paper {
   height: 100%;
   padding: 24px 26px;
-  mask-image: linear-gradient(#000 80%, transparent);
-  font-size: calc(var(--rd-size) * 0.9);
   text-align: var(--rd-align);
   overflow-wrap: break-word;
 }
 .settings-preview.reader-surface .settings-preview__paper > .block {
   margin-block: 0 calc(var(--rd-pgap) * 1em);
 }
-.settings-preview__fx {
-  position: absolute;
-  inset: 0;
-  background-image: var(--noise-img);
-  background-size: 160px 160px;
-  opacity: calc(var(--rd-grain) * 0.75);
-  mix-blend-mode: soft-light;
-  pointer-events: none;
-}
 
 /* Rows ------------------------------------------------------------------ */
+/* What is below the fold is laid out when it is scrolled to. */
+.settings-pane > *,
+.trail-group {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto var(--group-size, 84px);
+  overflow-clip-margin: 16px;
+}
 .settings-section-title {
   margin: 48px 0 20px;
 }
@@ -187,6 +190,27 @@
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
+}
+.range-stepper {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  gap: 10px;
+  align-items: center;
+  margin-top: 10px;
+}
+.range-stepper button {
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  background: none;
+  color: var(--cream);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.range-stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 .ink-range::-webkit-slider-thumb {
   width: 8px;
@@ -291,6 +315,16 @@
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.font-option .font-option__sample {
+  grid-column: 1 / -1;
+  justify-self: start;
+  height: 1.4em;
+  max-width: 100%;
+  background: currentColor;
+  -webkit-mask: left center / contain no-repeat;
+  mask: left center / contain no-repeat;
+  font-size: 26px;
 }
 .font-option strong {
   font-size: 15px;
@@ -670,6 +704,37 @@
   .settings-preview {
     height: 180px;
   }
+  /* Few sizes, and only such as the page behind already uses: each new one has to be prepared for every
+     part of the font that the volume has loaded, which held up the first opening. */
+  .settings-section-title h3,
+  .trail-group__title,
+  .drawer-empty h3 {
+    font-size: 18px;
+  }
+  .settings-tab,
+  .setting-row__head label,
+  .setting-row__label,
+  .ink-segment button,
+  .theme-card strong,
+  .shortcut-list > div,
+  .preset-list__apply strong,
+  .bookmark-add,
+  .bookmark-item__excerpt,
+  .drawer-empty p {
+    font-size: 15px;
+  }
+  .setting-row__hint,
+  .font-option small,
+  .preset-list__apply small,
+  .bookmark-item__date,
+  .trail-group__count,
+  .settings-drawer__foot,
+  .side-drawer__foot {
+    font-size: 13px;
+  }
+  .trail-sheet__title {
+    font-size: min(var(--rd-size), 18px);
+  }
   .theme-grid {
     grid-template-columns: repeat(3, 1fr);
   }
@@ -683,7 +748,8 @@
     flex-direction: column;
     gap: 0;
   }
-  .font-option span {
+  .font-option span,
+  .font-option .font-option__sample {
     max-width: 100%;
     font-size: 21px;
   }

@@ -8,9 +8,12 @@ import {
   readerCssVars,
   readerDataAttrs,
   type ReaderSettings as ReaderSettingsType,
+  SETTING_LIMITS,
 } from '../core/preferences';
 import { formatShortDate } from '../core/format';
 import { ensureReaderFont } from '../core/fontLoader';
+import { FONT_SAMPLES } from './fontSamples';
+import { useAfterPaint } from './useAfterPaint';
 import { useArchive } from '../state/ArchiveContext';
 import { useToast } from '../state/ToastContext';
 import { CloseButton } from './Modal';
@@ -46,6 +49,7 @@ function SliderControl({
   min,
   max,
   step,
+  stepper = false,
   onChange,
 }: {
   label: string;
@@ -55,6 +59,8 @@ function SliderControl({
   min: number;
   max: number;
   step: number;
+  /** Buttons at both ends, for a value that is hard to hit with a finger. */
+  stepper?: boolean;
   onChange: (value: number) => void;
 }) {
   const id = useId();
@@ -65,17 +71,25 @@ function SliderControl({
         <output htmlFor={id}>{display}</output>
       </div>
       {hint && <p className="setting-row__hint">{hint}</p>}
-      <input
-        id={id}
-        className="ink-range"
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        style={{ '--fill': `${((value - min) / (max - min)) * 100}%` } as React.CSSProperties}
-        onChange={(event) => onChange(Number(event.target.value))}
-      />
+      <div className={stepper ? 'range-stepper' : undefined}>
+        {stepper && (
+          <button type="button" onClick={() => onChange(value - step)} disabled={value <= min} aria-label={`${label}减小`}>−</button>
+        )}
+        <input
+          id={id}
+          className="ink-range"
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          style={{ '--fill': `${((value - min) / (max - min)) * 100}%` } as React.CSSProperties}
+          onChange={(event) => onChange(Number(event.target.value))}
+        />
+        {stepper && (
+          <button type="button" onClick={() => onChange(value + step)} disabled={value >= max} aria-label={`${label}增大`}>+</button>
+        )}
+      </div>
     </div>
   );
 }
@@ -156,6 +170,20 @@ function SectionTitle({ children, note }: { children: ReactNode; note?: string }
   );
 }
 
+function FontSample({ id, stack, text }: { id: string; stack: string; text: string }) {
+  const [width, picture] = FONT_SAMPLES[id] ?? [];
+  if (!width) return <span style={{ fontFamily: stack }}>{text}</span>;
+  const mask = `url("${picture}")`;
+  return (
+    <span
+      className="font-option__sample"
+      style={{ aspectRatio: `${width} / 560`, maskImage: mask, WebkitMaskImage: mask }}
+      role="img"
+      aria-label={text}
+    />
+  );
+}
+
 function Preview({ settings }: { settings: ReaderSettingsType }) {
   const style = readerCssVars(settings) as React.CSSProperties;
   return (
@@ -178,7 +206,6 @@ function Preview({ settings }: { settings: ReaderSettingsType }) {
           <span className="option__text">你误会了</span>
         </div>
       </div>
-      <div className="settings-preview__fx" aria-hidden="true" />
     </div>
   );
 }
@@ -205,6 +232,7 @@ export function ReaderSettingsDrawer({
   const [presetName, setPresetName] = useState('');
   const [cssDraft, setCssDraft] = useState(settings.customCss);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const painted = useAfterPaint();
 
   useEffect(() => {
     ensureReaderFont(settings.cjkFont);
@@ -213,6 +241,28 @@ export function ReaderSettingsDrawer({
   const set = <K extends keyof ReaderSettingsType>(key: K, value: ReaderSettingsType[K]) => {
     updateSettings({ [key]: value } as Partial<ReaderSettingsType>);
   };
+
+  // A slider moves the preview at once and the page when it comes to rest: each step lays out the whole volume again.
+  const [draft, setDraft] = useState<Partial<ReaderSettingsType>>({});
+  const draftRef = useRef(draft);
+  const restTimer = useRef(0);
+  const commitDraft = () => {
+    window.clearTimeout(restTimer.current);
+    if (!Object.keys(draftRef.current).length) return;
+    updateSettings(draftRef.current);
+    draftRef.current = {};
+    setDraft({});
+  };
+  const slide = <K extends keyof ReaderSettingsType>(key: K, value: ReaderSettingsType[K]) => {
+    draftRef.current = { ...draftRef.current, [key]: value };
+    setDraft(draftRef.current);
+    window.clearTimeout(restTimer.current);
+    restTimer.current = window.setTimeout(commitDraft, 200);
+  };
+  const commitRef = useRef(commitDraft);
+  commitRef.current = commitDraft;
+  useEffect(() => () => commitRef.current(), []);
+  const shown = { ...settings, ...draft };
 
   const exportSettings = () => {
     const blob = new Blob(
@@ -272,7 +322,7 @@ export function ReaderSettingsDrawer({
           ))}
         </nav>
         <div className="settings-drawer__scroll">
-          {tab !== 'profiles' && <Preview settings={settings} />}
+          {tab !== 'profiles' && <Preview settings={shown} />}
 
           {tab === 'type' && (
             <div className="settings-pane">
@@ -287,12 +337,13 @@ export function ReaderSettingsDrawer({
                     className={`font-option ${settings.cjkFont === font.id ? 'is-active' : ''}`}
                     onClick={() => set('cjkFont', font.id)}
                   >
-                    <span style={{ fontFamily: font.stack }}>永夜 Aa</span>
+                    <FontSample id={font.id} stack={font.stack} text="永夜 Aa" />
                     <strong>{font.label}</strong>
                     <small>{font.note}</small>
                   </button>
                 ))}
               </div>
+              {painted && (<>
               <div className="setting-row">
                 <div className="setting-row__head">
                   <span className="setting-row__label">西文字体</span>
@@ -307,7 +358,7 @@ export function ReaderSettingsDrawer({
                       className={`font-option ${settings.latinFont === font.id ? 'is-active' : ''}`}
                       onClick={() => set('latinFont', font.id)}
                     >
-                      <span style={{ fontFamily: font.stack }}>{font.label}</span>
+                      <FontSample id={font.id} stack={font.stack} text={font.label} />
                       <small>{font.note}</small>
                     </button>
                   ))}
@@ -328,10 +379,10 @@ export function ReaderSettingsDrawer({
                 ]}
                 onChange={(value) => set('fontWeight', Number(value))}
               />
-              <SliderControl label="正文字号" value={settings.fontSize} display={`${settings.fontSize} px`} min={14} max={34} step={1} onChange={(value) => set('fontSize', value)} />
-              <SliderControl label="行距" value={settings.lineHeight} display={settings.lineHeight.toFixed(2)} min={1.4} max={2.6} step={0.05} onChange={(value) => set('lineHeight', Number(value.toFixed(2)))} />
-              <SliderControl label="字距" value={settings.letterSpacing} display={`${settings.letterSpacing.toFixed(3)} em`} min={-0.02} max={0.12} step={0.005} onChange={(value) => set('letterSpacing', Number(value.toFixed(3)))} />
-              <SliderControl label="段间距" value={settings.paragraphGap} display={`${settings.paragraphGap.toFixed(2)} em`} min={0} max={2.4} step={0.05} onChange={(value) => set('paragraphGap', Number(value.toFixed(2)))} />
+              <SliderControl label="正文字号" value={shown.fontSize} display={`${shown.fontSize} px`} min={SETTING_LIMITS.fontSize[0]} max={SETTING_LIMITS.fontSize[1]} step={1} stepper onChange={(value) => slide('fontSize', value)} />
+              <SliderControl label="行距" value={shown.lineHeight} display={shown.lineHeight.toFixed(2)} min={1.4} max={2.6} step={0.05} onChange={(value) => slide('lineHeight', Number(value.toFixed(2)))} />
+              <SliderControl label="字距" value={shown.letterSpacing} display={`${shown.letterSpacing.toFixed(3)} em`} min={-0.02} max={0.12} step={0.005} onChange={(value) => slide('letterSpacing', Number(value.toFixed(3)))} />
+              <SliderControl label="段间距" value={shown.paragraphGap} display={`${shown.paragraphGap.toFixed(2)} em`} min={0} max={2.4} step={0.05} onChange={(value) => slide('paragraphGap', Number(value.toFixed(2)))} />
               <ToggleControl label="首行缩进" hint="开启后正文段落与对白都会缩进两字。" checked={settings.firstLineIndent} onChange={(value) => set('firstLineIndent', value)} />
               <SegmentControl
                 label="对齐方式"
@@ -377,14 +428,15 @@ export function ReaderSettingsDrawer({
                 ]}
                 onChange={(value) => set('choiceStyle', value)}
               />
+              </>)}
             </div>
           )}
 
           {tab === 'layout' && (
             <div className="settings-pane">
               <SectionTitle note="正文的宽度与边距">版心</SectionTitle>
-              <SliderControl label="版心宽度" hint="正文区域的最大宽度，单位为像素。" value={settings.measure} display={`${settings.measure} px`} min={480} max={1120} step={10} onChange={(value) => set('measure', value)} />
-              <SliderControl label="页边留白" hint="正文两侧的内边距。" value={settings.pagePadding} display={`${settings.pagePadding} px`} min={20} max={100} step={2} onChange={(value) => set('pagePadding', value)} />
+              <SliderControl label="版心宽度" hint="正文区域的最大宽度，单位为像素。" value={shown.measure} display={`${shown.measure} px`} min={480} max={1120} step={10} onChange={(value) => slide('measure', value)} />
+              <SliderControl label="页边留白" hint="正文两侧的内边距。" value={shown.pagePadding} display={`${shown.pagePadding} px`} min={20} max={100} step={2} onChange={(value) => slide('pagePadding', value)} />
 
               <SectionTitle>卷首与章目</SectionTitle>
               <ToggleControl label="显示章题区" hint="在正文卷首显示章节名、提要、幕数与字数。" checked={settings.showChapterHeader} onChange={(value) => set('showChapterHeader', value)} />

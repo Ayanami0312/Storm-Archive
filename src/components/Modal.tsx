@@ -93,9 +93,11 @@ interface CloseButtonProps {
   label?: string;
 }
 
+/** The first stop in every dialog and drawer. Outside a form `submit` does nothing by itself, but it ends the search
+    described in tapWithoutFocus, so that a field in the dialog does not send it through the text behind. */
 export function CloseButton({ onClick, label = '关闭' }: CloseButtonProps) {
   return (
-    <button className="icon-btn icon-btn--close" onClick={onClick} aria-label={label} title={label} type="button">
+    <button className="icon-btn icon-btn--close" onClick={onClick} aria-label={label} title={label} type="submit">
       <IconClose size={18} />
     </button>
   );

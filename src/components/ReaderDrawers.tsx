@@ -14,6 +14,7 @@ import type {
 import { CloseButton } from './Modal';
 import { StoryBlocks } from './StoryBlocks';
 import { IconPlus, IconTrash } from './Icons';
+import { useAfterPaint } from './useAfterPaint';
 
 interface BookmarksDrawerProps {
   bookmarks: BookmarkRecord[];
@@ -127,13 +128,15 @@ export function TrailsDrawer({
 }: TrailsDrawerProps) {
   const focusGroupRef = useRef<HTMLElement>(null);
   const style = readerCssVars(settings) as CSSProperties;
+  const painted = useAfterPaint();
 
   useEffect(() => {
+    if (!painted) return;
     const timer = window.setTimeout(() => {
       focusGroupRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' });
     }, 120);
     return () => window.clearTimeout(timer);
-  }, [focusEpisodeId]);
+  }, [focusEpisodeId, painted]);
 
   const episodesWithTrails = doc.episodes
     .map((episode, index) => ({ episode, index }))
@@ -165,9 +168,10 @@ export function TrailsDrawer({
               <h3>这一卷没有小径。</h3>
             </div>
           ) : (
-            episodesWithTrails.map(({ episode, index }) => (
+            (painted ? episodesWithTrails : episodesWithTrails.slice(0, 2)).map(({ episode, index }) => (
               <section
                 className="trail-group"
+                style={{ '--group-size': `${52 + episode.trails.length * 54}px` } as CSSProperties}
                 key={episode.id}
                 ref={episode.id === focusEpisodeId ? focusGroupRef : undefined}
                 data-trail-focus={episode.id === focusEpisodeId ? 'true' : undefined}

@@ -80,7 +80,12 @@ export const APP_PREFS_KEY = 'storm-archive.app-prefs.v1';
 const TOC_OPEN_KEY = 'storm-archive.toc-open.v1';
 const OLD_SCREEN_THEME_MIGRATION_KEY = 'storm-archive.old-screen-theme.v1';
 const NIGHT_SHOW_MIGRATION_KEY = 'storm-archive.night-show-theme.v1';
+const PHONE_FONT_SIZE_MIGRATION_KEY = 'storm-archive.phone-font-size.v1';
 const UNIFIED_BRANCH_MIGRATION_KEY = 'storm-archive.unified-branch.v1';
+
+/** A phone is held closer than a screen, so its text starts smaller. */
+const ON_PHONE = typeof screen !== 'undefined' && Math.min(screen.width, screen.height) < 600;
+const OLD_FONT_SIZE = 19;
 
 export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   theme: 'nightshow',
@@ -98,7 +103,7 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   cjkFont: 'notoSerif',
   latinFont: 'cormorant',
   fontWeight: 400,
-  fontSize: 19,
+  fontSize: ON_PHONE ? 16 : OLD_FONT_SIZE,
   lineHeight: 1.95,
   letterSpacing: 0.015,
   paragraphGap: 1.05,
@@ -388,7 +393,7 @@ export function normalizeReaderSettings(input: unknown): ReaderSettings {
   merged.grain = clamp(merged.grain, 0, 70, DEFAULT_READER_SETTINGS.grain);
   merged.vignette = clamp(merged.vignette, 0, 70, DEFAULT_READER_SETTINGS.vignette);
   merged.rainLineIntensity = clamp(merged.rainLineIntensity, 0, 100, DEFAULT_READER_SETTINGS.rainLineIntensity);
-  merged.fontSize = clamp(merged.fontSize, 14, 34, DEFAULT_READER_SETTINGS.fontSize);
+  merged.fontSize = clamp(merged.fontSize, ...SETTING_LIMITS.fontSize, DEFAULT_READER_SETTINGS.fontSize);
   merged.lineHeight = clamp(merged.lineHeight, 1.4, 2.6, DEFAULT_READER_SETTINGS.lineHeight);
   merged.letterSpacing = clamp(merged.letterSpacing, -0.02, 0.12, DEFAULT_READER_SETTINGS.letterSpacing);
   merged.paragraphGap = clamp(merged.paragraphGap, 0, 2.4, DEFAULT_READER_SETTINGS.paragraphGap);
@@ -439,6 +444,11 @@ export function loadReaderSettings(): ReaderSettings {
           ...Object.fromEntries(untouched.map((key) => [key, DEFAULT_READER_SETTINGS[key]])),
         };
       }
+    }
+    // Phones used to start at the size meant for a screen. Who never changed it gets the smaller one, once.
+    if (!localStorage.getItem(PHONE_FONT_SIZE_MIGRATION_KEY)) {
+      localStorage.setItem(PHONE_FONT_SIZE_MIGRATION_KEY, '1');
+      if (settings.fontSize === OLD_FONT_SIZE) settings = { ...settings, fontSize: DEFAULT_READER_SETTINGS.fontSize };
     }
     return settings;
   } catch {
@@ -554,6 +564,14 @@ export function isDayTheme(settings: ReaderSettings): boolean {
   return red * 0.3 + green * 0.59 + blue * 0.11 > 128;
 }
 
+/** Fine noise as a background picture. Its strength is written into the picture, so that it can be blended
+    into the paper once instead of being a layer that is blended again for every frame. */
+function noiseImage(strength: number): string {
+  if (strength <= 0) return 'none';
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(#n)' opacity='${(strength * 0.55).toFixed(4)}'/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
 /** CSS custom properties consumed by the reader and settings preview. */
 export function readerCssVars(settings: ReaderSettings): Record<string, string> {
   const tokens = themeTokens(settings);
@@ -576,11 +594,14 @@ export function readerCssVars(settings: ReaderSettings): Record<string, string> 
     '--rd-align': settings.textAlign,
     '--rd-indent': settings.firstLineIndent ? '2em' : '0em',
     '--rd-texture': String(settings.paperTexture / 100),
-    '--rd-grain': String(settings.grain / 100),
+    '--rd-texture-img': noiseImage((settings.paperTexture / 100) * 0.34),
+    '--rd-grain-img': noiseImage((settings.grain / 100) * 0.6),
     '--rd-vignette': String(settings.vignette / 100),
     '--rd-rainlines': String(settings.rainLines ? settings.rainLineIntensity / 100 : 0),
-    '--rd-brightness': String(settings.brightness / 100),
-    '--rd-contrast': String(settings.contrast / 100),
+    // A filter costs a pass over the whole page for every frame, even when it changes nothing.
+    '--rd-filter': settings.brightness === 100 && settings.contrast === 100
+      ? 'none'
+      : `brightness(${settings.brightness / 100}) contrast(${settings.contrast / 100})`,
   };
 }
 
@@ -604,7 +625,7 @@ export const SETTING_LIMITS = {
   grain: [0, 70] as const,
   vignette: [0, 70] as const,
   rainLineIntensity: [0, 100] as const,
-  fontSize: [14, 34] as const,
+  fontSize: [10, 34] as const,
   lineHeight: [1.4, 2.6] as const,
   letterSpacing: [-0.02, 0.12] as const,
   paragraphGap: [0, 2.4] as const,
