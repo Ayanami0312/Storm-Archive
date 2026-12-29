@@ -1,0 +1,3 @@
+7193c7e1d7163351eb5d6da373c2cbf805a8beeac84cca96ed1c0efd21887f31  StormArchive-1.0.0-build7-Android.apk
+a8a4664320319fbcdf297bdcba6013c011eee15aa00dd8b500d36696db26acfe  StormArchive-1.0.0-build7-Web-static.zip
+174b8b7c600862af31a97607ea073d27ac34010634bc034acf93d72647490e05  StormArchive-1.0.0-build7-Windows-x64-portable.zip
