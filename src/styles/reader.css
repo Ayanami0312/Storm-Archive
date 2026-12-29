@@ -304,10 +304,10 @@
 }
 .reader-progress-line span {
   display: block;
-  width: 0;
   height: 100%;
   background: var(--rd-accent);
-  transition: width 0.12s linear;
+  transform: scaleX(0);
+  transform-origin: left;
 }
 
 /* Column & typography -------------------------------------------------- */
@@ -386,17 +386,17 @@
 /* Text away from the screen is not laid out or painted; useReadingSizes says how high it is.
    The clip margin leaves room for the names hanging to the left of the text. */
 .episode:not(.episode--page),
-.episode__body-main > [data-block]:not(.block--rule, .bilingual-pair--rule) {
+.block-group + .block-group {
   content-visibility: auto;
-  contain-intrinsic-block-size: var(--row-size, 3lh);
+  contain-intrinsic-block-size: var(--rows-size, 24lh);
   overflow-clip-margin: 200px;
 }
 .episode:not(.episode--page) {
   contain-intrinsic-block-size: var(--episode-size, 4000px);
 }
 /* Margins do not reach out of either of them, so nothing inside may end on one. */
-.reader-surface .episode :is(.episode__body-main, .inline-trail__body) > .block:last-child,
-.reader-surface :is(.episode__body-main, .bilingual-pair > :last-child) > .block--list > li:last-child,
+.reader-surface .episode :is(.episode__body-main, .block-group, .inline-trail__body) > .block:last-child,
+.reader-surface :is(.block-group, .bilingual-pair > :last-child) > .block--list > li:last-child,
 .inline-trail > :has(+ .inline-trail__body:empty),
 .inline-trail > :has(+ .inline-trail__body:empty) h3 {
   margin-bottom: 0;
@@ -454,11 +454,28 @@
 .episode__body-main {
   position: relative;
 }
-.episode__body-main > .block:first-child {
+.block-group:where(:first-child) > .block:first-child {
   margin-top: 0;
 }
-.episode__body-main > .block:last-child {
+/* A group has the spacing of the lines at its edges (`starts-`, `ends-`), so that the gap between
+   two groups is the same as between any two paragraphs. */
+.block-group:not(:last-child) {
+  margin-bottom: calc(var(--rd-pgap) * 1em);
+}
+.reader-surface .block-group + .block-group > .block:first-child {
+  margin-top: 0;
+}
+.reader-surface:is([data-dialogue='script'], [data-dialogue='gutter']) .starts-dialogue {
+  margin-top: calc(var(--rd-pgap) * 1.05em);
+}
+.reader-surface[data-dialogue='gutter'] .ends-dialogue {
   margin-bottom: 0;
+}
+.reader-surface[data-dialogue='gutter'] .starts-narration {
+  margin-top: calc(var(--rd-pgap) * 1.3em);
+}
+.reader-surface[data-dialogue='gutter'] .ends-narration {
+  margin-bottom: calc(var(--rd-pgap) * 1.3em);
 }
 
 /* Story blocks -------------------------------------------------------- */
@@ -593,13 +610,13 @@
   font-size: 0.8em;
 }
 /* The opening quote is the episode's own subtitle. */
-.reader-surface .episode__body-main > .block--quote:first-child,
-.reader-surface .episode__body-main > .bilingual-pair:first-child .block--quote {
+.reader-surface .block-group:where(:first-child) > .block--quote:first-child,
+.reader-surface .block-group:where(:first-child) > .bilingual-pair:first-child .block--quote {
   padding: 0;
   border: 0;
   color: var(--rd-soft);
 }
-.reader-surface .episode__body-main > .block--quote:first-child {
+.reader-surface .block-group:where(:first-child) > .block--quote:first-child {
   margin: 0 0 calc(var(--rd-pgap) * 2em);
 }
 .reader-surface .block--option {
@@ -947,6 +964,10 @@
   overflow-wrap: anywhere;
   break-inside: avoid;
 }
+.bilingual-pairs > .block-group {
+  margin-bottom: 0;
+}
+.bilingual-pairs > .block-group + .block-group,
 .bilingual-pair + .bilingual-pair {
   margin-top: max(1em, calc(var(--rd-pgap) * 1.35em));
 }

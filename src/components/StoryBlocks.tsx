@@ -30,28 +30,37 @@ function isStageLabel(text: string): boolean {
   return false;
 }
 
+function isContinued(block: StoryBlock, previous?: StoryBlock): boolean {
+  return block.type === 'dialogue' && previous?.type === 'dialogue' && previous.speaker === block.speaker;
+}
+
+function plainLine(block: StoryBlock): 'dialogue' | 'narration' | null {
+  if (block.type === 'dialogue') return 'dialogue';
+  return block.type === 'paragraph' && !isStageLabel(block.text) ? 'narration' : null;
+}
+
 interface StoryBlocksProps {
   blocks: StoryBlock[];
   highlight?: string;
-  /** Render just this block, still knowing its neighbours. */
-  only?: number;
+  /** Render just the blocks from the first index up to the second, still knowing their neighbours. */
+  range?: [number, number];
   lang?: Lang;
   /** Prefix used for React keys when several block lists coexist on one page. */
   keyPrefix?: string;
 }
 
-export function StoryBlocks({ blocks, highlight, keyPrefix = 'b', only, lang }: StoryBlocksProps) {
+export function StoryBlocks({ blocks, highlight, keyPrefix = 'b', range, lang }: StoryBlocksProps) {
   return (
     <>
-      {(only === undefined ? blocks : blocks.slice(only, only + 1)).map((block, offset) => {
-        const index = offset + (only ?? 0);
+      {(range ? blocks.slice(...range) : blocks).map((block, offset) => {
+        const index = offset + (range?.[0] ?? 0);
         const previous = blocks[index - 1];
         const key = `${keyPrefix}-${index}`;
         switch (block.type) {
           case 'dialogue':
             return (
               <p
-                className={`block block--dialogue${previous?.type === 'dialogue' && previous.speaker === block.speaker ? ' is-cont' : ''}`}
+                className={`block block--dialogue${isContinued(block, previous) ? ' is-cont' : ''}`}
                 data-block={index}
                 key={key}
               >
@@ -156,4 +165,35 @@ export function StoryBlocks({ blocks, highlight, keyPrefix = 'b', only, lang }: 
       })}
     </>
   );
+}
+
+/** Paragraphs the browser lays out together, at the least. Checking every single one costs time on each frame of a scroll. */
+const GROUP_SIZE = 8;
+
+/** Where each group of paragraphs starts and ends. `mayEnd` says whether one may end before an index. */
+export function groupRanges(count: number, mayEnd: (index: number) => boolean): Array<[number, number]> {
+  const ranges: Array<[number, number]> = [];
+  let start = 0;
+  for (let end = 1; end <= count; end += 1) {
+    if (end < count && (end - start < GROUP_SIZE || !mayEnd(end))) continue;
+    ranges.push([start, end]);
+    start = end;
+  }
+  return ranges;
+}
+
+/** The text of an episode in groups (`.block-group` in reader.css). They only meet between two plain
+    lines, because there the group can carry the spacing of the paragraphs at its edges. */
+export function GroupedBlocks({ blocks, ...rest }: Omit<StoryBlocksProps, 'range'>) {
+  return groupRanges(blocks.length, (index) => (
+    Boolean(plainLine(blocks[index - 1]) && plainLine(blocks[index])) && !isContinued(blocks[index], blocks[index - 1])
+  )).map(([start, end]) => {
+    const starts = start > 0 ? ` starts-${plainLine(blocks[start])}` : '';
+    const ends = end < blocks.length ? ` ends-${plainLine(blocks[end - 1])}` : '';
+    return (
+      <div className={`block-group${starts}${ends}`} key={start}>
+        <StoryBlocks blocks={blocks} range={[start, end]} {...rest} />
+      </div>
+    );
+  });
 }

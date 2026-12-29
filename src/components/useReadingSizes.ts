@@ -13,6 +13,8 @@ export interface EpisodeText {
 }
 
 const SAMPLE = 24;
+/** Groups that hold at least so many paragraphs (GROUP_SIZE in StoryBlocks). */
+const SAMPLE_GROUPS = 3;
 
 /** Width of a text in em: a CJK character is 1, anything else about half. */
 function emWidth(text: string): number {
@@ -38,8 +40,10 @@ function applySizes(container: HTMLElement, textOf: (episodeId: string) => Episo
   const text = current && textOf(current.dataset.episodeId ?? '');
   if (!body || !text) return;
 
-  const sample = ([...body.children] as HTMLElement[]).slice(0, SAMPLE);
-  for (const row of sample) row.style.contentVisibility = 'visible';
+  for (const group of container.querySelectorAll<HTMLElement>('.block-group')) group.style.contentVisibility = '';
+  const groups = ([...body.children] as HTMLElement[]).slice(0, SAMPLE_GROUPS);
+  const sample = groups.flatMap((group) => [...group.children]).slice(0, SAMPLE);
+  for (const group of groups) group.style.contentVisibility = 'visible';
   for (const section of sections) section.style.contentVisibility = '';
   const style = getComputedStyle(body);
   const fontSize = parseFloat(style.fontSize);
@@ -47,7 +51,7 @@ function applySizes(container: HTMLElement, textOf: (episodeId: string) => Episo
   const perLine = Math.max(4, body.clientWidth / (fontSize + (parseFloat(style.letterSpacing) || 0)) - 0.5);
   const rects = sample.map((row) => row.getBoundingClientRect());
   const head = body.getBoundingClientRect().top - current.getBoundingClientRect().top;
-  for (const row of sample) row.style.contentVisibility = '';
+  for (const group of groups) group.style.contentVisibility = '';
 
   let spacing = fontSize * 1.1;
   let margin = fontSize;
@@ -63,11 +67,14 @@ function applySizes(container: HTMLElement, textOf: (episodeId: string) => Episo
     const count = Math.max(1, ...rows.map((list) => list.length));
     const main = countLines(rows, perLine) * lineHeight + count * spacing;
     const below = countLines(extra, perLine) * lineHeight + extra.flat().length * spacing;
-    return [Math.round(head + main + below), Math.max(1, Math.round(main / count - margin))];
+    return [Math.round(head + main + below), main / count];
   });
   const write = (prefix: string) => sections.forEach((section, index) => {
     section.style.setProperty('--episode-size', `${prefix}${sizes[index][0]}px`);
-    section.style.setProperty('--row-size', `${prefix}${sizes[index][1]}px`);
+    for (const group of section.querySelectorAll<HTMLElement>('.block-group')) {
+      const height = group.childElementCount * sizes[index][1] - margin;
+      group.style.setProperty('--rows-size', `${prefix}${Math.max(1, Math.round(height))}px`);
+    }
   });
   // Without `auto` for a moment the browser forgets the heights of the previous font size;
   // with it, it keeps the true height of whatever has been on screen.
@@ -161,16 +168,15 @@ export function useReadingSizes(
   }, deps);
 }
 
-/** Lay out the text around a paragraph for real, so that scrolling to it is exact. */
+/** Lay out the text around a paragraph for real, so that scrolling to it is exact. It stays that way until
+    the next change of size: giving it back to the browser would move the paragraph again. */
 export function withRealSizes(row: HTMLElement, action: () => void): void {
-  const around: HTMLElement[] = [row];
+  const group = row.closest<HTMLElement>('.block-group') ?? row;
+  const around: HTMLElement[] = [group];
   for (const step of ['previousElementSibling', 'nextElementSibling'] as const) {
-    let other = row[step];
-    for (let i = 0; i < SAMPLE && other; i += 1, other = other[step]) around.push(other as HTMLElement);
+    let other = group[step];
+    for (let i = 0; i < SAMPLE_GROUPS && other; i += 1, other = other[step]) around.push(other as HTMLElement);
   }
   for (const item of around) item.style.contentVisibility = 'visible';
   action();
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    for (const item of around) item.style.contentVisibility = '';
-  }));
 }

@@ -86,7 +86,7 @@ import {
 import { BookmarksDrawer, TrailsDrawer } from './ReaderDrawers';
 import { ReaderSettingsDrawer, type SettingsTab } from './ReaderSettings';
 import { storm } from './Storm';
-import { StoryBlocks } from './StoryBlocks';
+import { GroupedBlocks, StoryBlocks, groupRanges } from './StoryBlocks';
 import { Ticket } from './Ticket';
 import { tapWithoutFocus } from './tapWithoutFocus';
 import { useReadingSizes, withRealSizes, type ReadingPlace } from './useReadingSizes';
@@ -196,7 +196,7 @@ function indexAt(nodes: NodeListOf<HTMLElement>, threshold: number) {
 
 function scrollToBlockInSection(section: HTMLElement | null, blockIndex: number | null): void {
   if (!section || blockIndex === null) return;
-  const blocks = Array.from(section.querySelectorAll<HTMLElement>('.episode__body-main > [data-block]'));
+  const blocks = Array.from(section.querySelectorAll<HTMLElement>('.block-group > [data-block]'));
   const target =
     blocks.find((block) => Number(block.dataset.block) === blockIndex) ?? blocks[blockIndex] ?? null;
   if (!target) return;
@@ -376,7 +376,7 @@ const EpisodeView = memo(function EpisodeView({
       <div className="episode__body">
         <div className="episode__body-main">
           {pending ? null : episode.blocks.length > 0 ? (
-            <StoryBlocks blocks={episode.blocks} highlight={highlight} keyPrefix={`ep-${episode.id}`} lang={lang} />
+            <GroupedBlocks blocks={episode.blocks} highlight={highlight} keyPrefix={`ep-${episode.id}`} lang={lang} />
           ) : (
             <p className="block block--empty">这一幕没有收录正文。</p>
           )}
@@ -396,30 +396,41 @@ const EpisodeView = memo(function EpisodeView({
   );
 });
 
-function PairedBlocks({ a, b, lang, compareLang, highlight }: {
+function PairedBlocks({ a, b, lang, compareLang, highlight, grouped }: {
   a: StoryBlock[];
   b: StoryBlock[];
   lang: Lang;
   compareLang: Lang;
   highlight?: string;
+  grouped?: boolean;
 }) {
-  return alignBlocks(a, b).map(([i, j]) => (
+  const aligned = alignBlocks(a, b);
+  const pairs = aligned.map(([i, j]) => (
     <div
-      className={`bilingual-pair${(i === null ? b[j!] : a[i]).type === 'rule' ? ' bilingual-pair--rule' : ''}`}
+      className="bilingual-pair"
       data-block={i ?? undefined}
       key={`${i}-${j}`}
     >
       {i !== null && (
         <div lang={lang} data-bilingual-side="primary">
-          <StoryBlocks blocks={a} only={i} highlight={highlight} lang={lang} />
+          <StoryBlocks blocks={a} range={[i, i + 1]} highlight={highlight} lang={lang} />
         </div>
       )}
       {j !== null && (i === null || !sharedMarker(a[i], b[j])) && (
         <div lang={compareLang} data-bilingual-side="secondary">
-          <StoryBlocks blocks={b} only={j} lang={compareLang} />
+          <StoryBlocks blocks={b} range={[j, j + 1]} lang={compareLang} />
         </div>
       )}
     </div>
+  ));
+  if (!grouped) return pairs;
+  const isRule = (index: number) => {
+    const [i, j] = aligned[index];
+    return (i === null ? b[j!] : a[i]).type === 'rule';
+  };
+  // A hidden rule has no height: at the edge of a group the spacing around it would count twice.
+  return groupRanges(pairs.length, (index) => !isRule(index - 1) && !isRule(index)).map(([start, end]) => (
+    <div className="block-group" key={start}>{pairs.slice(start, end)}</div>
   ));
 }
 
@@ -473,7 +484,7 @@ const BilingualEpisodeView = memo(function BilingualEpisodeView({
       </header>
       <div className="episode__body-main bilingual-pairs">
         {!pending && (
-          <PairedBlocks a={primary.blocks} b={secondary.blocks} lang={lang} compareLang={compareLang} highlight={highlight} />
+          <PairedBlocks a={primary.blocks} b={secondary.blocks} lang={lang} compareLang={compareLang} highlight={highlight} grouped />
         )}
       </div>
       {showTrails && primary.trails.map((trail) => (
@@ -851,10 +862,10 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
   /* ------------------------------------------------------------ */
 
   const sectionsRef = useRef<NodeListOf<HTMLElement> | null>(null);
-  const blocksRef = useRef(new WeakMap<HTMLElement, NodeListOf<HTMLElement>>());
+  const groupsRef = useRef(new WeakMap<HTMLElement, NodeListOf<HTMLElement>>());
   useLayoutEffect(() => {
     sectionsRef.current = scrollRef.current?.querySelectorAll<HTMLElement>('[data-episode-section]') ?? null;
-    blocksRef.current = new WeakMap();
+    groupsRef.current = new WeakMap();
   }, [doc, compareDoc, compareActive, complete, settings.readingMode, pageIndex]);
 
   const processScrollNow = useCallback(() => {
@@ -882,12 +893,15 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
       setActiveEpisodeId(episodeId);
     }
 
-    let blocks = blocksRef.current.get(sectionEl);
-    if (!blocks) {
-      blocks = sectionEl.querySelectorAll<HTMLElement>('.episode__body-main > [data-block]');
-      blocksRef.current.set(sectionEl, blocks);
+    let groups = groupsRef.current.get(sectionEl);
+    if (!groups) {
+      groups = sectionEl.querySelectorAll<HTMLElement>('.block-group');
+      groupsRef.current.set(sectionEl, groups);
     }
-    const blockEl = blocks[indexAt(blocks, top + container.clientHeight * 0.4)] ?? null;
+    // First the group, then the paragraph: asking for a paragraph away from the screen would lay out its group.
+    const line = top + container.clientHeight * 0.4;
+    const blocks = groups[indexAt(groups, line)]?.querySelectorAll<HTMLElement>(':scope > [data-block]');
+    const blockEl = blocks?.[indexAt(blocks, line)] ?? null;
     activeBlockRef.current = Number(blockEl?.dataset.block ?? 0);
     placeRef.current = { row: blockEl, top: blockEl ? blockEl.getBoundingClientRect().top - top : 0 };
 
@@ -897,7 +911,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
     percentRef.current = percent;
 
     if (progressFillRef.current) {
-      progressFillRef.current.style.width = `${(percent * 100).toFixed(2)}%`;
+      progressFillRef.current.style.transform = `scaleX(${percent.toFixed(4)})`;
     }
     if (tocPercentRef.current) {
       const label = `${Math.round(percent * 100)}%`;
