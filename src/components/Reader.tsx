@@ -35,6 +35,7 @@ import {
   shorten,
 } from '../core/format';
 import { eraColor, eraOf, latinTitle } from '../core/eras';
+import { addFaces, loadFaces } from '../core/faces';
 import {
   isDayTheme,
   loadTocOpen,
@@ -692,10 +693,11 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
     }
     (async () => {
       try {
-        const [chapter, progress, marks] = await Promise.all([
+        const [chapter, progress, marks, faces] = await Promise.all([
           getChapter(lang, chapterId),
           getProgress(lang, chapterId),
           getChapterBookmarks(lang, chapterId),
+          loadFaces(lang),
         ]);
         if (cancelled) return;
         if (!chapter) {
@@ -703,6 +705,7 @@ function ReaderView({ route, pack, meta, prev, next }: ReaderViewProps) {
           return;
         }
         const parsed = parseCleanMarkdown(chapter.markdown);
+        addFaces(parsed, chapterId, faces);
         if (parsed.episodes.length === 0) {
           setLoadError('这一卷里没有可以阅读的正文。');
           return;

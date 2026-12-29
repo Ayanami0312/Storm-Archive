@@ -250,6 +250,8 @@ export interface DialogueBlock extends BaseBlock {
   type: 'dialogue';
   speaker: string;
   text: string;
+  /** Picture of the speaker, known once the volume is opened for reading (faces.ts). */
+  face?: string;
 }
 
 export interface ParagraphBlock extends BaseBlock {

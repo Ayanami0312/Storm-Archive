@@ -395,10 +395,12 @@ storm-archive/
 │  ├─ state/                # ArchiveContext、Toast、hash 路由
 │  ├─ components/           # 档案室、阅读器、同步、检索、设置、装饰图形
 │  ├─ assets/covers/        # 书架海报，文件名是章节编号（游戏美术，不适用 MIT License）
+│  ├─ data/faces/           # 各语种的人名与头像对照表
 │  ├─ styles/               # 手工编写的视觉系统（base / library / reader / overlays / settings）
 │  └─ main.tsx / App.tsx
 ├─ public/
 │  ├─ seed/                 # 五语种内置快照（.json.gz）与索引
+│  ├─ faces/                # 正文人名前的人物头像（游戏美术，不适用 MIT License）
 │  ├─ icons/ · icon.svg     # PWA 图标
 │  ├─ manifest.webmanifest
 │  └─ sw.js                 # Service Worker
@@ -503,7 +505,8 @@ storm-archive/
 - 内置快照与从 GitHub 拉取的剧情内容来自社区归档仓库 [Ayanami0312/Reverse1999-Story-Compendium](https://github.com/Ayanami0312/Reverse1999-Story-Compendium)。该仓库及上游整理者与本项目无隶属关系。
 - 若喜欢这些故事，请支持游戏官方版本。若发现剧情文本错漏，请向对应上游仓库反馈。
 - 书架海报（`src/assets/covers/`）取自《重返未来：1999》的章节封面、活动主视觉图、剧情画面与角色立绘，裁切调整后使用，版权归深蓝互动所有。
-- 本仓库**源代码**以 MIT License 发布（见 [LICENSE](LICENSE)）；该许可不适用于剧情文本、角色、名称、书架海报或内置快照中的游戏内容。
+- 人物头像（`public/faces/`）取自《重返未来：1999》，缩小并调低饱和度后使用，版权归深蓝互动所有。
+- 本仓库**源代码**以 MIT License 发布（见 [LICENSE](LICENSE)）；该许可不适用于剧情文本、角色、名称、书架海报、人物头像或内置快照中的游戏内容。
 
 ---
 

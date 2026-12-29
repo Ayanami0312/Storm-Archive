@@ -28,6 +28,7 @@ function shouldCache(request) {
     url.pathname.includes('/assets/') ||
     url.pathname.includes('/seed/') ||
     url.pathname.includes('/icons/') ||
+    url.pathname.includes('/faces/') ||
     url.pathname.endsWith('/manifest.webmanifest') ||
     url.pathname.endsWith('/icon.svg')
   );

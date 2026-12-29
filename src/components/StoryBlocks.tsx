@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+import { faceUrl } from '../core/faces';
 import type { Lang, StoryBlock } from '../core/types';
 import { Inline } from './Inline';
 
@@ -57,19 +59,27 @@ export function StoryBlocks({ blocks, highlight, keyPrefix = 'b', range, lang }:
         const previous = blocks[index - 1];
         const key = `${keyPrefix}-${index}`;
         switch (block.type) {
-          case 'dialogue':
+          case 'dialogue': {
+            const continued = isContinued(block, previous);
+            const face = !continued && block.face;
             return (
               <p
-                className={`block block--dialogue${isContinued(block, previous) ? ' is-cont' : ''}`}
+                className={`block block--dialogue${continued ? ' is-cont' : ''}`}
                 data-block={index}
                 key={key}
               >
-                <span className="speaker">{block.speaker}</span>
+                <span
+                  className={`speaker${face ? ' has-face' : ''}`}
+                  style={face ? ({ '--face': `url("${faceUrl(face)}")` } as CSSProperties) : undefined}
+                >
+                  {block.speaker}
+                </span>
                 <span className="dialogue-text">
                   <Inline text={block.text} highlight={highlight} />
                 </span>
               </p>
             );
+          }
           case 'paragraph':
             return (
               <p

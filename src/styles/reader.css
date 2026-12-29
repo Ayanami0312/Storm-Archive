@@ -384,12 +384,12 @@
   margin-top: 150px;
 }
 /* Text away from the screen is not laid out or painted; useReadingSizes says how high it is.
-   The clip margin leaves room for the names hanging to the left of the text. */
+   The clip margin leaves room for the names and heads hanging to the left of the text. */
 .episode:not(.episode--page),
 .block-group + .block-group {
   content-visibility: auto;
   contain-intrinsic-block-size: var(--rows-size, 24lh);
-  overflow-clip-margin: 200px;
+  overflow-clip-margin: 240px;
 }
 .episode:not(.episode--page) {
   contain-intrinsic-block-size: var(--episode-size, 4000px);
@@ -551,6 +551,40 @@
 }
 .reader-surface[data-dialogue='minimal'] .speaker {
   display: none;
+}
+/* A head stands before every name: a small poster with square corners, the volume's own colour behind.
+   It takes no room of its own, so no line moves because of it. */
+.reader-surface .has-face::before {
+  content: '';
+  display: inline-block;
+  width: 44px;
+  height: 44px;
+  margin: -22px 11px -22px -55px;
+  background:
+    var(--face) center / cover no-repeat,
+    color-mix(in srgb, var(--era-ink) 58%, var(--rd-bg));
+  vertical-align: middle;
+}
+/* Without wide margins the page leaves 48px for the head; more, and the longest names push it off the page. */
+@container page (max-width: 1240px) {
+  .reader-surface .has-face::before {
+    width: 40px;
+    height: 40px;
+    margin: -20px 8px -20px -48px;
+  }
+}
+/* Names stand above their text here. The text is close below, so the head reaches up into the gap instead. */
+@container page (max-width: 879px) {
+  .reader-surface:is([data-dialogue='gutter'], [data-dialogue='script']) .has-face::before {
+    width: 32px;
+    height: 32px;
+    margin: -23px 9px -9px 0;
+  }
+}
+.reader-surface[data-dialogue='inline'] .has-face::before {
+  width: 1.6em;
+  height: 1.6em;
+  margin: -0.8em 0.4em -0.8em 0;
 }
 @container page (min-width: 880px) {
   [data-dialogue='gutter'] .reading-canvas {
